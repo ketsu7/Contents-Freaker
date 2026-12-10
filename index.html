@@ -220,6 +220,7 @@
     .st-激推し { background: #c93b2b; }
     .st-見た・読んだ { background: #2e6f40; }
     .st-買った { background: #b4690e; }
+    .st-行った { background: #0f766e; }
     .st-気になる・見たい { background: #2b59c3; }
     .st-視聴中 { background: #6b46c1; }
 
@@ -580,7 +581,7 @@
     <h2>コンテンツを共有</h2>
 
     <div class="field">
-      <label>URL（Amazon共有テキストの丸ごと貼り付けもOK）</label>
+      <label>URL（Amazon・Googleマップの共有テキスト丸ごと貼付OK）</label>
       <div class="url-row">
         <input type="text" inputmode="url" id="inUrl" placeholder="https://... または共有テキスト" />
         <button type="button" id="fetchBtn" onclick="fetchPreview()">取得</button>
@@ -645,7 +646,7 @@
   </div>
 </div>
 
-<!-- アプリ化ガイドモーダル（iPhone / 手動向け） -->
+<!-- アプリ化ガイドモーダル -->
 <div class="modal-backdrop" id="installGuideModal">
   <div class="modal">
     <h2>ホーム画面にアプリとして追加</h2>
@@ -663,8 +664,8 @@
   const CONFIG = {
     GAS_URL: 'https://script.google.com/macros/s/AKfycbzDw909DiK1hSfMlOZstQbOyCWCSRvh6GOer8OIxjdAFSlCaXTRI43z9Cvp9VdoL-dDmg/exec',
     MEMBERS: ['たくみ', 'メンバー2', 'メンバー3', 'メンバー4', 'メンバー5', 'メンバー6', 'メンバー7', 'メンバー8'],
-    CATEGORIES: ['YouTube', 'Netflix', 'Prime Video', '本', '買い物', 'その他'],
-    STATUSES: ['激推し', '見た・読んだ', '買った', '気になる・見たい', '視聴中'],
+    CATEGORIES: ['YouTube', 'Netflix', 'Prime Video', '本', '買い物', 'スポット', 'その他'],
+    STATUSES: ['激推し', '見た・読んだ', '買った', '行った', '気になる・見たい', '視聴中'],
     MICROLINK_DAILY_LIMIT: 45
   };
 
@@ -674,6 +675,7 @@
     'Prime Video': '#1d4ed8',
     '本': '#3f6212',
     '買い物': '#b45309',
+    'スポット': '#0f766e',
     'その他': '#3f3f46'
   };
 
@@ -700,7 +702,6 @@
       return;
     }
 
-    // 未インストールならボタン表示（Androidはネイティブ実行、iPhone等は手順案内）
     installBtn.style.display = 'inline-flex';
 
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -981,18 +982,26 @@
     });
   }
 
+  // Amazon・Googleマップ等の共有テキストからURLとタイトルを分解
   function parseSharedInput(raw) {
     const match = raw.match(/https?:\/\/[^\s\u3000]+/i);
     if (!match) return { url: raw.trim(), extractedTitle: '' };
 
     const url = match[0].replace(/[)\]」』>、。]+$/, '');
-    let rest = raw.replace(match[0], ' ').replace(/\s+/g, ' ').trim();
-    rest = rest
+    const withoutUrl = raw.replace(match[0], '\n');
+    const lines = withoutUrl
+      .split(/\r?\n/)
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    let extracted = lines[0] || '';
+    extracted = extracted
       .replace(/^Amazon\.co\.jp\s*[:：]\s*/i, '')
+      .replace(/\s*[-–—|·]\s*Google\s*(マップ|Maps).*$/i, '')
       .replace(/^["'「『]|["'」』]$/g, '')
       .trim();
 
-    return { url, extractedTitle: rest };
+    return { url, extractedTitle: extracted };
   }
 
   function isJunkTitle(title) {
@@ -1001,6 +1010,10 @@
     return (
       t === 'amazon.co.jp' ||
       t === 'amazon' ||
+      t === 'google maps' ||
+      t === 'google マップ' ||
+      t === 'google' ||
+      t === 'マップ' ||
       t.includes('robot check') ||
       t.includes('sorry! something went wrong') ||
       t.includes('申し訳ありません') ||
@@ -1014,6 +1027,16 @@
     if (u.includes('youtube.com') || u.includes('youtu.be')) return 'YouTube';
     if (u.includes('netflix.com')) return 'Netflix';
     if (u.includes('primevideo.com') || (u.includes('amazon.') && u.includes('/gp/video'))) return 'Prime Video';
+    if (
+      u.includes('maps.app.goo.gl') ||
+      u.includes('goo.gl/maps') ||
+      u.includes('maps.google.') ||
+      /google\.[a-z.]+\/maps/i.test(u) ||
+      u.includes('tabelog.com') ||
+      u.includes('retty.me') ||
+      u.includes('hotpepper.jp') ||
+      u.includes('r.gnavi.co.jp')
+    ) return 'スポット';
     if (u.includes('amazon.') || u.includes('amzn.')) return '買い物';
     if (u.includes('bookmeter.com') || u.includes('books.rakuten.co.jp')) return '本';
     return 'その他';
@@ -1109,6 +1132,7 @@
                 gotTitle = md.title
                   .replace(/^Amazon\.co\.jp\s*[:：]\s*/i, '')
                   .replace(/\s*[:：]\s*Amazon\.co\.jp.*$/i, '')
+                  .replace(/\s*[-–—|·]\s*Google\s*(マップ|Maps).*$/i, '')
                   .trim();
               }
               if (!gotImage && md.image && md.image.url && /^https?:\/\//i.test(md.image.url)) {
@@ -1131,7 +1155,7 @@
     } else if (hitLimit) {
       status.textContent = '本日の自動補完上限に達しました。タイトル手入力・スクショ選択で投稿できます。';
     } else if (gotTitle || extractedTitle) {
-      status.textContent = 'タイトルは取得しました（サムネが弾かれたため、必要なら下の「スクショを選ぶ」から追加できます）';
+      status.textContent = 'タイトルは取得しました（サムネが取れない場合は下の「スクショを選ぶ」から追加できます）';
     } else {
       status.textContent = '自動取得できませんでした。タイトル手入力＆スクショ選択で投稿できます。';
     }
