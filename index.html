@@ -121,6 +121,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
       gap: 16px;
+      align-items: start;
     }
     .card {
       background: var(--surface);
@@ -129,7 +130,6 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      transition: transform 0.15s ease;
     }
     .card-link {
       text-decoration: none;
@@ -261,8 +261,86 @@
       font-size: 12px;
       cursor: pointer;
       padding: 4px;
+      flex-shrink: 0;
     }
     .del-btn:hover { color: #c93b2b; }
+
+    /* Replies */
+    .reply-box {
+      border-top: 1px solid var(--border);
+      background: #fafaf8;
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .reply-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .reply-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+    }
+    .reply-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .reply-author { font-weight: 700; color: var(--text); }
+    .reply-text {
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #2c2c2e;
+    }
+    .reply-del {
+      background: none;
+      border: none;
+      color: #a0a0a6;
+      font-size: 11px;
+      cursor: pointer;
+      margin-left: 6px;
+    }
+    .reply-del:hover { color: #c93b2b; }
+    .reply-empty {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      padding: 4px 0;
+    }
+    .reply-form {
+      display: flex;
+      gap: 6px;
+    }
+    .reply-form input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .reply-form button {
+      flex: 0 0 auto;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 9px;
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .reply-form button:disabled { opacity: 0.5; cursor: not-allowed; }
 
     /* FAB */
     .fab {
@@ -445,7 +523,7 @@
     <select id="filterAuthor" onchange="render()">
       <option value="">すべてのメンバー</option>
     </select>
-    <input type="search" id="filterKeyword" placeholder="タイトル・一言で検索..." oninput="render()" />
+    <input type="search" id="filterKeyword" placeholder="タイトル・一言・返信で検索..." oninput="render()" />
   </div>
 </section>
 
@@ -493,7 +571,7 @@
         <input type="file" id="inFile" accept="image/*" style="display:none;" onchange="handleImageFile(this.files[0])" />
         <button type="button" class="btn-sub" onclick="pasteImageFromClipboard()">📋 コピー画像を貼付</button>
       </div>
-      <div class="hint" id="imgHint">※モーダル表示中に画像をそのままペースト（Ctrl+V / 長押し貼付）しても反映されます</div>
+      <div class="hint" id="imgHint">※モーダル表示中に画像をそのままペーストしても反映されます</div>
       <div class="preview-box" id="previewBox">
         <img id="previewImg" alt="" />
         <button type="button" class="preview-clear" onclick="clearSelectedImage()">✕ クリア</button>
@@ -529,13 +607,14 @@
 
 <script>
   // ==========================================
-  // 設定（GAS_URLは必ず末尾が /exec のURLを設定）
+  // 設定
   // ==========================================
   const CONFIG = {
     GAS_URL: 'https://script.google.com/macros/s/AKfycbzDw909DiK1hSfMlOZstQbOyCWCSRvh6GOer8OIxjdAFSlCaXTRI43z9Cvp9VdoL-dDmg/exec',
     MEMBERS: ['たくみ', 'メンバー2', 'メンバー3', 'メンバー4', 'メンバー5', 'メンバー6', 'メンバー7', 'メンバー8'],
     CATEGORIES: ['YouTube', 'Netflix', 'Prime Video', '本', '買い物', 'その他'],
-    STATUSES: ['激推し', '見た・読んだ', '買った', '気になる・見たい', '視聴中']
+    STATUSES: ['激推し', '見た・読んだ', '買った', '気になる・見たい', '視聴中'],
+    MICROLINK_DAILY_LIMIT: 45
   };
 
   const CAT_COLORS = {
@@ -550,7 +629,8 @@
   let allItems = [];
   let selectedCat = 'すべて';
   let currentUser = localStorage.getItem('cf_user') || '';
-  let uploadedImageDataUrl = ''; // スクショ・ペースト画像の圧縮済みData URL
+  let uploadedImageDataUrl = '';
+  const openReplyIds = new Set();
 
   // 初期化
   window.addEventListener('DOMContentLoaded', () => {
@@ -562,7 +642,6 @@
     }
     loadItems();
 
-    // URL欄への貼り付け時に自動分解＆情報取得
     document.getElementById('inUrl').addEventListener('paste', () => {
       setTimeout(() => {
         const raw = document.getElementById('inUrl').value.trim();
@@ -570,7 +649,6 @@
       }, 80);
     });
 
-    // モーダル表示中の画像ペースト対応（PC/スマホ共通）
     document.addEventListener('paste', (e) => {
       if (!document.getElementById('postModal').classList.contains('open')) return;
       const items = e.clipboardData && e.clipboardData.items;
@@ -658,6 +736,25 @@
     document.getElementById('postModal').classList.remove('open');
   }
 
+  // Microlink 日次カウンター（ローカル日付ベース・ブラウザ内に約30バイト保存）
+  function getTodayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function getMicrolinkUsage() {
+    const today = getTodayKey();
+    try {
+      const saved = JSON.parse(localStorage.getItem('cf_ml_usage') || '{}');
+      if (saved.date === today) return saved.count || 0;
+    } catch (_) {}
+    return 0;
+  }
+
+  function setMicrolinkUsage(count) {
+    localStorage.setItem('cf_ml_usage', JSON.stringify({ date: getTodayKey(), count }));
+  }
+
   // 画像プレビュー管理
   function isValidImageSrc(src) {
     return /^https?:\/\//i.test(src) || /^data:image\/(jpeg|png|webp|gif);base64,/i.test(src);
@@ -678,8 +775,7 @@
   function onManualImageUrlInput() {
     uploadedImageDataUrl = '';
     document.getElementById('inFile').value = '';
-    const url = document.getElementById('inImage').value.trim();
-    showPreview(url);
+    showPreview(document.getElementById('inImage').value.trim());
     document.getElementById('imgHint').textContent = '※モーダル表示中に画像をそのままペーストしても反映されます';
   }
 
@@ -691,7 +787,6 @@
     showPreview('');
   }
 
-  // クリップボードボタンから画像貼付
   async function pasteImageFromClipboard() {
     const hint = document.getElementById('imgHint');
     if (!navigator.clipboard || !navigator.clipboard.read) {
@@ -714,7 +809,6 @@
     }
   }
 
-  // 画像を長辺400px以下・セル上限内に収まるJPEGへ自動圧縮
   async function handleImageFile(file) {
     if (!file) return;
     const hint = document.getElementById('imgHint');
@@ -727,7 +821,7 @@
       showPreview(dataUrl);
       const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
       hint.textContent = `画像をセットしました（軽量圧縮済み：約 ${kb} KB）`;
-    } catch (err) {
+    } catch (_) {
       hint.textContent = '画像の読み込みに失敗しました。別の画像でお試しください。';
     }
   }
@@ -742,8 +836,6 @@
         img.onload = () => {
           const canvas = document.createElement('canvas');
           const ctx = canvas.getContext('2d');
-
-          // セル上限50,000文字に対し安全マージンを取って38,000文字以下に収める
           const steps = [
             { maxSide: 420, quality: 0.72 },
             { maxSide: 360, quality: 0.62 },
@@ -772,14 +864,12 @@
     });
   }
 
-  // 共有テキスト（例: "商品名 https://amzn.asia/d/xxx"）をURLとタイトルに分解
   function parseSharedInput(raw) {
     const match = raw.match(/https?:\/\/[^\s\u3000]+/i);
     if (!match) return { url: raw.trim(), extractedTitle: '' };
 
     const url = match[0].replace(/[)\]」』>、。]+$/, '');
     let rest = raw.replace(match[0], ' ').replace(/\s+/g, ' ').trim();
-    // よくある共有テンプレートの余分な記号や前置きを軽く除去
     rest = rest
       .replace(/^Amazon\.co\.jp\s*[:：]\s*/i, '')
       .replace(/^["'「『]|["'」』]$/g, '')
@@ -788,7 +878,6 @@
     return { url, extractedTitle: rest };
   }
 
-  // Amazon等のボット対策エラー画面タイトルを弾く判定
   function isJunkTitle(title) {
     if (!title) return true;
     const t = title.trim().toLowerCase();
@@ -817,11 +906,6 @@
   async function loadItems() {
     const empty = document.getElementById('emptyState');
     const baseUrl = CONFIG.GAS_URL.trim();
-    if (!baseUrl.startsWith('http') || baseUrl.includes('ここにデプロイID')) {
-      empty.style.display = 'block';
-      empty.textContent = 'index.html 内の CONFIG.GAS_URL にデプロイしたGASのURL（末尾 /exec）を設定してください。';
-      return;
-    }
     empty.style.display = 'block';
     empty.textContent = '読み込み中...';
 
@@ -837,7 +921,7 @@
       try {
         data = JSON.parse(text);
       } catch (_) {
-        empty.textContent = `GASの応答エラー (HTTP ${res.status})：URLの末尾が /exec か確認してください`;
+        empty.textContent = `GASの応答エラー (HTTP ${res.status})`;
         return;
       }
       if (data.ok) {
@@ -846,18 +930,17 @@
       } else {
         empty.textContent = '読み込みエラー: ' + data.error;
       }
-    } catch (err) {
+    } catch (_) {
       empty.textContent = '通信エラーが発生しました';
     }
   }
 
-  // URLからメタデータ取得（共有テキスト分解 → GAS取得 → 足りなければMicrolink補完）
+  // URL情報取得（共有テキスト分解 → GAS取得 → 上限内ならMicrolink補完）
   async function fetchPreview() {
     const raw = document.getElementById('inUrl').value.trim();
     const { url, extractedTitle } = parseSharedInput(raw);
     if (!/^https?:\/\//i.test(url)) return;
 
-    // 共有テキストから分解したURL・タイトルを即反映
     document.getElementById('inUrl').value = url;
     document.getElementById('inCategory').value = detectCategoryLocal(url);
     if (extractedTitle && !document.getElementById('inTitle').value.trim()) {
@@ -872,7 +955,6 @@
     let gotTitle = '';
     let gotImage = '';
 
-    // 1. まずGAS側で取得を試みる
     try {
       const baseUrl = CONFIG.GAS_URL.trim();
       const sep = baseUrl.includes('?') ? '&' : '?';
@@ -889,31 +971,39 @@
       }
     } catch (_) {}
 
-    // 2. 画像またはタイトルが取れていない場合のみ Microlink API で補完（投稿時の1回のみ）
+    let hitLimit = false;
     if (!gotImage || (!gotTitle && !extractedTitle)) {
-      status.textContent = '別ルートでサムネ取得中...';
-      try {
-        const mRes = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(url));
-        const mJson = await mRes.json();
-        if (mJson && mJson.status === 'success' && mJson.data) {
-          const md = mJson.data;
-          if (!gotTitle && md.title && !isJunkTitle(md.title)) {
-            gotTitle = md.title
-              .replace(/^Amazon\.co\.jp\s*[:：]\s*/i, '')
-              .replace(/\s*[:：]\s*Amazon\.co\.jp.*$/i, '')
-              .trim();
+      const used = getMicrolinkUsage();
+      if (used >= CONFIG.MICROLINK_DAILY_LIMIT) {
+        hitLimit = true;
+      } else {
+        status.textContent = '別ルートでサムネ取得中...';
+        try {
+          setMicrolinkUsage(used + 1);
+          const mRes = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(url));
+          if (mRes.status === 429) {
+            setMicrolinkUsage(CONFIG.MICROLINK_DAILY_LIMIT);
+            hitLimit = true;
+          } else {
+            const mJson = await mRes.json();
+            if (mJson && mJson.status === 'success' && mJson.data) {
+              const md = mJson.data;
+              if (!gotTitle && md.title && !isJunkTitle(md.title)) {
+                gotTitle = md.title
+                  .replace(/^Amazon\.co\.jp\s*[:：]\s*/i, '')
+                  .replace(/\s*[:：]\s*Amazon\.co\.jp.*$/i, '')
+                  .trim();
+              }
+              if (!gotImage && md.image && md.image.url && /^https?:\/\//i.test(md.image.url)) {
+                gotImage = md.image.url;
+              }
+            }
           }
-          if (!gotImage && md.image && md.image.url && /^https?:\/\//i.test(md.image.url)) {
-            gotImage = md.image.url;
-          }
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
     }
 
-    // 結果をフォームへ反映（共有テキストから既にタイトルが取れている場合は壊さない）
-    if (gotTitle) {
-      document.getElementById('inTitle').value = gotTitle;
-    }
+    if (gotTitle) document.getElementById('inTitle').value = gotTitle;
     if (gotImage && !uploadedImageDataUrl) {
       document.getElementById('inImage').value = gotImage;
       showPreview(gotImage);
@@ -921,6 +1011,8 @@
 
     if (gotImage) {
       status.textContent = 'タイトル・サムネを取得しました';
+    } else if (hitLimit) {
+      status.textContent = '本日の自動補完上限に達しました。タイトル手入力・スクショ選択で投稿できます。';
     } else if (gotTitle || extractedTitle) {
       status.textContent = 'タイトルは取得しました（サムネが弾かれたため、必要なら下の「スクショを選ぶ」から追加できます）';
     } else {
@@ -1000,10 +1092,80 @@
     } catch (_) {}
   }
 
-  // 削除
+  // リプライ開閉
+  function toggleReplies(id) {
+    if (openReplyIds.has(id)) openReplyIds.delete(id);
+    else openReplyIds.add(id);
+    render();
+  }
+
+  // リプライ送信
+  async function submitReply(e, id) {
+    e.preventDefault();
+    if (!currentUser) { openUserModal(); return; }
+
+    const input = document.getElementById('reply-in-' + id);
+    const btn = document.getElementById('reply-btn-' + id);
+    const text = input ? input.value.trim() : '';
+    if (!text) return;
+
+    const item = allItems.find(x => x.id === id);
+    if (!item) return;
+
+    // 画面へ即反映
+    if (!Array.isArray(item.replies)) item.replies = [];
+    const tempId = 'tmp_' + Date.now();
+    item.replies.push({
+      id: tempId,
+      author: currentUser,
+      text: text,
+      createdAt: new Date().toISOString()
+    });
+    openReplyIds.add(id);
+    render();
+
+    try {
+      const res = await fetch(CONFIG.GAS_URL.trim(), {
+        method: 'POST',
+        redirect: 'follow',
+        body: JSON.stringify({ action: 'reply', id, author: currentUser, text })
+      });
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.replies)) {
+        item.replies = data.replies;
+        render();
+      }
+    } catch (_) {
+      // 失敗時は仮追加分を戻す
+      item.replies = item.replies.filter(r => r.id !== tempId);
+      render();
+      alert('リプライの送信に失敗しました');
+    }
+  }
+
+  // リプライ削除
+  async function deleteReply(itemId, replyId) {
+    if (!confirm('この返信を削除しますか？')) return;
+    const item = allItems.find(x => x.id === itemId);
+    if (!item || !Array.isArray(item.replies)) return;
+
+    item.replies = item.replies.filter(r => String(r.id) !== String(replyId));
+    render();
+
+    try {
+      await fetch(CONFIG.GAS_URL.trim(), {
+        method: 'POST',
+        redirect: 'follow',
+        body: JSON.stringify({ action: 'deleteReply', id: itemId, replyId })
+      });
+    } catch (_) {}
+  }
+
+  // 投稿削除
   async function deleteItem(id) {
     if (!confirm('この投稿を削除しますか？')) return;
     allItems = allItems.filter(x => x.id !== id);
+    openReplyIds.delete(id);
     render();
     try {
       await fetch(CONFIG.GAS_URL.trim(), {
@@ -1025,7 +1187,8 @@
       if (fStatus && item.status !== fStatus) return false;
       if (fAuthor && item.author !== fAuthor) return false;
       if (kw) {
-        const hay = (item.title + ' ' + item.comment + ' ' + item.author).toLowerCase();
+        const replyText = (item.replies || []).map(r => r.text + ' ' + r.author).join(' ');
+        const hay = (item.title + ' ' + item.comment + ' ' + item.author + ' ' + replyText).toLowerCase();
         if (!hay.includes(kw)) return false;
       }
       return true;
@@ -1057,8 +1220,38 @@
       const seenActive = seenList.includes(currentUser) ? ' active' : '';
       const wantActive = wantList.includes(currentUser) ? ' active' : '';
 
+      const replies = Array.isArray(item.replies) ? item.replies : [];
+      const isRepliesOpen = openReplyIds.has(item.id);
+      const replyActive = isRepliesOpen ? ' active' : '';
+
       const dateStr = formatDate(item.createdAt);
       const canDelete = item.author === currentUser;
+
+      const replySectionHtml = isRepliesOpen ? `
+        <div class="reply-box">
+          <div class="reply-list">
+            ${replies.length > 0
+              ? replies.map(r => `
+                <div class="reply-item">
+                  <div class="reply-head">
+                    <span class="reply-author">${escapeHtml(r.author)}</span>
+                    <span>
+                      ${formatDateTime(r.createdAt)}
+                      ${r.author === currentUser ? `<button class="reply-del" onclick="deleteReply('${item.id}','${escapeHtml(r.id)}')">削除</button>` : ''}
+                    </span>
+                  </div>
+                  <div class="reply-text">${escapeHtml(r.text)}</div>
+                </div>
+              `).join('')
+              : `<div class="reply-empty">まだコメントはありません</div>`
+            }
+          </div>
+          <form class="reply-form" onsubmit="submitReply(event, '${item.id}')">
+            <input type="text" id="reply-in-${item.id}" placeholder="一言リプライ..." maxlength="200" required />
+            <button type="submit" id="reply-btn-${item.id}">送信</button>
+          </form>
+        </div>
+      ` : '';
 
       return `
         <article class="card">
@@ -1085,9 +1278,13 @@
               <button class="react-btn${wantActive}" title="${escapeHtml(wantList.join(', '))}" onclick="toggleReact('${item.id}','want')">
                 🔥 気になる ${wantList.length || ''}
               </button>
+              <button class="react-btn${replyActive}" onclick="toggleReplies('${item.id}')">
+                💬 ${replies.length || ''}
+              </button>
             </div>
             ${canDelete ? `<button class="del-btn" onclick="deleteItem('${item.id}')">削除</button>` : ''}
           </div>
+          ${replySectionHtml}
         </article>
       `;
     }).join('');
@@ -1098,6 +1295,15 @@
     const d = new Date(iso);
     if (isNaN(d)) return '';
     return `${d.getMonth() + 1}/${d.getDate()}`;
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`;
   }
 
   function escapeHtml(str) {
