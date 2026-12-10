@@ -13,6 +13,10 @@
   <meta name="apple-mobile-web-app-title" content="Freaker" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
+  <!-- スポット一括地図表示用 Leaflet (無料・APIキー不要) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
   <style>
     :root {
       --bg: #f6f6f4;
@@ -62,6 +66,26 @@
       display: flex;
       align-items: center;
       gap: 6px;
+    }
+    .icon-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .icon-pill.spinning span {
+      display: inline-block;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
     }
     .install-pill {
       display: inline-flex;
@@ -128,6 +152,7 @@
       gap: 8px;
       margin-top: 10px;
       flex-wrap: wrap;
+      align-items: center;
     }
     .sub-filters select, .sub-filters input {
       background: var(--surface);
@@ -137,7 +162,42 @@
       font-size: 13px;
       color: var(--text);
     }
-    .sub-filters input { flex: 1 1 160px; min-width: 120px; }
+    .sub-filters input { flex: 1 1 150px; min-width: 120px; }
+    .gacha-btn {
+      flex: 0 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .gacha-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* スポット一括地図バー */
+    .spot-map-bar {
+      display: none;
+      margin-top: 10px;
+    }
+    .spot-map-bar.visible { display: block; }
+    .spot-map-btn {
+      width: 100%;
+      background: #0f766e;
+      color: #fff;
+      border: none;
+      border-radius: 11px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
 
     /* Grid & Cards */
     main {
@@ -158,6 +218,11 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      transition: box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .card.highlight {
+      border-color: #c93b2b;
+      box-shadow: 0 0 0 3px rgba(201, 59, 43, 0.25);
     }
     .card-link {
       text-decoration: none;
@@ -268,6 +333,20 @@
       border-radius: 6px;
       color: #fff;
     }
+    .badge-new {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      z-index: 2;
+      background: #e11d48;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+    }
     .st-激推し { background: #c93b2b; }
     .st-見た・読んだ { background: #2e6f40; }
     .st-買った { background: #b4690e; }
@@ -318,6 +397,7 @@
     }
     .react-group { display: flex; gap: 6px; flex-wrap: wrap; }
     .react-btn {
+      position: relative;
       border: 1px solid var(--border);
       background: var(--surface);
       border-radius: 999px;
@@ -333,6 +413,22 @@
       background: #1c1c1e;
       color: #fff;
       border-color: #1c1c1e;
+    }
+    .reply-new-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #e11d48;
+      display: inline-block;
+    }
+    .react-who {
+      padding: 0 14px 9px;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      line-height: 1.4;
     }
     .owner-actions {
       display: flex;
@@ -427,7 +523,30 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .reply-form button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Duplicate warning */
+    .dup-warn {
+      display: none;
+      margin-top: 8px;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      color: #9a3412;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .dup-warn button {
+      margin-top: 6px;
+      border: none;
+      background: #c2410c;
+      color: #fff;
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
 
     /* FAB */
     .fab {
@@ -467,7 +586,40 @@
       border-radius: 16px;
       padding: 20px;
     }
+    .modal.map-modal {
+      max-width: 820px;
+      height: 82vh;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
     .modal h2 { font-size: 17px; margin-bottom: 14px; }
+    .modal-head h2 { margin-bottom: 0; }
+    .close-x {
+      border: none;
+      background: var(--accent-soft);
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #allSpotsMap {
+      flex: 1;
+      width: 100%;
+      min-height: 320px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
     .field { margin-bottom: 12px; }
     .field label {
       display: block;
@@ -577,11 +729,13 @@
       border-radius: 6px;
     }
     .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .error-text { font-size: 12px; color: #c93b2b; margin-top: 6px; }
     .modal-actions {
       display: flex;
       gap: 10px;
       justify-content: flex-end;
       margin-top: 16px;
+      flex-wrap: wrap;
     }
     .btn-cancel {
       background: var(--accent-soft);
@@ -599,6 +753,11 @@
       border-radius: 10px;
       font-weight: 700;
       cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
     }
     .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
     .empty-state {
@@ -631,6 +790,22 @@
       gap: 8px;
       margin-bottom: 12px;
     }
+
+    /* ガチャモーダル内のカード */
+    .gacha-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .gacha-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .gacha-title { font-size: 15px; font-weight: 700; }
+    .gacha-meta { font-size: 12px; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -639,6 +814,7 @@
   <div class="header-inner">
     <div class="brand">Contents Freaker</div>
     <div class="header-actions">
+      <button class="icon-pill" id="refreshBtn" title="最新に更新" onclick="loadItems(true)"><span>🔄</span></button>
       <button class="install-pill" id="installBtn" onclick="handleInstallClick()" style="display:none;">📲 アプリ化</button>
       <button class="user-pill" id="userBtn" onclick="openUserModal()">👤 未設定</button>
     </div>
@@ -654,7 +830,17 @@
     <select id="filterAuthor" onchange="render()">
       <option value="">すべてのメンバー</option>
     </select>
+    <select id="sortOrder" onchange="render()">
+      <option value="newest">新着順</option>
+      <option value="want">🔥 気になる順</option>
+      <option value="seen">👀 見た順</option>
+      <option value="replies">💬 コメント順</option>
+    </select>
     <input type="search" id="filterKeyword" placeholder="タイトル・一言・返信で検索..." oninput="render()" />
+    <button type="button" class="gacha-btn" onclick="openGachaModal()">🎲 ガチャ</button>
+  </div>
+  <div class="spot-map-bar" id="spotMapBar">
+    <button type="button" class="spot-map-btn" id="spotMapBtn" onclick="openAllSpotsMap()">🗺️ スポットを1枚の地図でまとめて見る</button>
   </div>
 </section>
 
@@ -673,10 +859,11 @@
     <div class="field">
       <label>URL（Amazon・Googleマップの共有テキスト丸ごと貼付OK）</label>
       <div class="url-row">
-        <input type="text" inputmode="url" id="inUrl" placeholder="https://... または共有テキスト" />
+        <input type="text" inputmode="url" id="inUrl" placeholder="https://... または共有テキスト" oninput="checkDuplicateFromInput()" />
         <button type="button" id="fetchBtn" onclick="fetchPreview()">取得</button>
       </div>
       <div class="hint" id="fetchStatus"></div>
+      <div class="dup-warn" id="dupWarn"></div>
     </div>
 
     <div class="field">
@@ -741,6 +928,50 @@
   </div>
 </div>
 
+<!-- 合言葉ロックモーダル（GAS側でPASSCODE設定時のみ自動表示） -->
+<div class="modal-backdrop" id="passModal">
+  <div class="modal">
+    <h2>🔒 合言葉を入力</h2>
+    <form onsubmit="submitPasscode(event)">
+      <div class="field">
+        <label>メンバー共有の合言葉</label>
+        <input type="password" id="passInput" placeholder="合言葉を入力" required autocomplete="current-password" />
+        <div class="error-text" id="passError"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="submit" class="btn-submit">入室する</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ランダムガチャモーダル -->
+<div class="modal-backdrop" id="gachaModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>🎲 今日のピックアップ</h2>
+      <button type="button" class="close-x" onclick="closeGachaModal()">✕</button>
+    </div>
+    <div id="gachaResult"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="rollGacha()">もう1回引く</button>
+      <a class="btn-submit" id="gachaOpenLink" href="#" target="_blank" rel="noopener noreferrer">開く</a>
+    </div>
+  </div>
+</div>
+
+<!-- スポット一括地図モーダル -->
+<div class="modal-backdrop" id="spotsMapModal">
+  <div class="modal map-modal">
+    <div class="modal-head">
+      <h2 id="spotsMapTitle">🗺️ みんなのスポット一覧</h2>
+      <button type="button" class="close-x" onclick="closeAllSpotsMap()">✕</button>
+    </div>
+    <div id="allSpotsMap"></div>
+    <div class="hint" id="spotsMapHint" style="margin-top:8px;">ピンをタップすると詳細とGoogleマップリンクが開きます</div>
+  </div>
+</div>
+
 <!-- アプリ化ガイドモーダル -->
 <div class="modal-backdrop" id="installGuideModal">
   <div class="modal">
@@ -777,12 +1008,75 @@
   let allItems = [];
   let selectedCat = 'すべて';
   let currentUser = localStorage.getItem('cf_user') || '';
+  let savedPasscode = localStorage.getItem('cf_pass') || '';
+  let lastVisitIso = localStorage.getItem('cf_last_visit') || '';
   let uploadedImageDataUrl = '';
   let editingItemId = null;
+  let pendingShareData = null;
   let deferredPrompt = null;
+  let leafletMap = null;
+  let lastGachaId = null;
   const openReplyIds = new Set();
 
-  // PWA Service Worker 登録＆インストール導線制御
+  // ==========================================
+  // 共通APIヘルパー（合言葉の自動付与・認証要求ハンドリング）
+  // ==========================================
+  async function apiGet(params) {
+    const baseUrl = CONFIG.GAS_URL.trim();
+    const qs = new URLSearchParams(params);
+    if (savedPasscode) qs.set('pass', savedPasscode);
+    const sep = baseUrl.includes('?') ? '&' : '?';
+    const res = await fetch(baseUrl + sep + qs.toString(), {
+      method: 'GET',
+      redirect: 'follow',
+      cache: 'no-store'
+    });
+    const text = await res.text();
+    const data = JSON.parse(text);
+    if (!data.ok && data.error === 'AUTH_REQUIRED') {
+      openPassModal(savedPasscode ? '合言葉が違います' : '');
+      throw new Error('AUTH_REQUIRED');
+    }
+    return data;
+  }
+
+  async function apiPost(payload) {
+    const body = { ...payload };
+    if (savedPasscode) body.pass = savedPasscode;
+    const res = await fetch(CONFIG.GAS_URL.trim(), {
+      method: 'POST',
+      redirect: 'follow',
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!data.ok && data.error === 'AUTH_REQUIRED') {
+      openPassModal(savedPasscode ? '合言葉が違います' : '');
+      throw new Error('AUTH_REQUIRED');
+    }
+    return data;
+  }
+
+  function openPassModal(errMsg) {
+    document.getElementById('passError').textContent = errMsg || '';
+    document.getElementById('passInput').value = '';
+    document.getElementById('passModal').classList.add('open');
+    setTimeout(() => document.getElementById('passInput').focus(), 50);
+  }
+
+  async function submitPasscode(e) {
+    e.preventDefault();
+    const val = document.getElementById('passInput').value.trim();
+    if (!val) return;
+    savedPasscode = val;
+    localStorage.setItem('cf_pass', savedPasscode);
+    document.getElementById('passModal').classList.remove('open');
+    await loadItems(false);
+    if (pendingShareData && currentUser) consumePendingShare();
+  }
+
+  // ==========================================
+  // PWA & OS共有（Web Share Target）受け取り
+  // ==========================================
   function initPWA() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -810,6 +1104,42 @@
       deferredPrompt = null;
       installBtn.style.display = 'none';
     });
+  }
+
+  function captureIncomingShare() {
+    const params = new URLSearchParams(window.location.search);
+    const sUrl = params.get('share_url') || '';
+    const sText = params.get('share_text') || '';
+    const sTitle = params.get('share_title') || '';
+    if (!sUrl && !sText && !sTitle) return;
+
+    const combined = [sTitle, sText, sUrl].filter(Boolean).join('\n');
+    const parsed = parseSharedInput(combined);
+    pendingShareData = {
+      url: parsed.url || sUrl || sText,
+      title: sTitle || parsed.extractedTitle || ''
+    };
+
+    // URLバーのクエリを綺麗にして再読み込み時の二重発火を防止
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }
+
+  function consumePendingShare() {
+    if (!pendingShareData) return;
+    const data = pendingShareData;
+    pendingShareData = null;
+
+    openPostModal();
+    if (data.url) document.getElementById('inUrl').value = data.url;
+    if (data.title && !isJunkTitle(data.title)) {
+      document.getElementById('inTitle').value = data.title;
+    }
+    if (/^https?:\/\//i.test(data.url)) {
+      checkDuplicateFromInput();
+      fetchPreview();
+    }
   }
 
   async function handleInstallClick() {
@@ -845,21 +1175,32 @@
     document.getElementById('installGuideModal').classList.remove('open');
   }
 
+  // ==========================================
   // 初期化
-  window.addEventListener('DOMContentLoaded', () => {
+  // ==========================================
+  window.addEventListener('DOMContentLoaded', async () => {
     initPWA();
+    captureIncomingShare();
     initUI();
+
     if (!currentUser) {
       openUserModal();
     } else {
       updateUserBtn();
     }
-    loadItems();
+
+    await loadItems(false);
+    if (pendingShareData && currentUser && !document.getElementById('passModal').classList.contains('open')) {
+      consumePendingShare();
+    }
 
     document.getElementById('inUrl').addEventListener('paste', () => {
       setTimeout(() => {
         const raw = document.getElementById('inUrl').value.trim();
-        if (/https?:\/\//i.test(raw)) fetchPreview();
+        if (/https?:\/\//i.test(raw)) {
+          checkDuplicateFromInput();
+          fetchPreview();
+        }
       }, 80);
     });
 
@@ -902,8 +1243,7 @@
       fStatus.add(new Option(s, s));
     });
 
-    const fAuthor = document.getElementById('filterAuthor');
-    CONFIG.MEMBERS.forEach(m => fAuthor.add(new Option(m, m)));
+    syncAuthorFilter();
 
     const nameGrid = document.getElementById('nameGrid');
     CONFIG.MEMBERS.forEach(m => {
@@ -915,12 +1255,31 @@
     });
   }
 
+  // 投稿者フィルターを CONFIG.MEMBERS + 実際の投稿者 で自動同期
+  function syncAuthorFilter() {
+    const fAuthor = document.getElementById('filterAuthor');
+    const prevVal = fAuthor.value;
+    const set = new Set(CONFIG.MEMBERS);
+    allItems.forEach(item => {
+      if (item.author) set.add(item.author);
+    });
+    if (currentUser) set.add(currentUser);
+
+    fAuthor.innerHTML = '<option value="">すべてのメンバー</option>';
+    Array.from(set).forEach(m => fAuthor.add(new Option(m, m)));
+    if (prevVal && set.has(prevVal)) fAuthor.value = prevVal;
+  }
+
   function setUser(name) {
     currentUser = name.trim();
     localStorage.setItem('cf_user', currentUser);
     updateUserBtn();
+    syncAuthorFilter();
     document.getElementById('userModal').classList.remove('open');
     render();
+    if (pendingShareData && !document.getElementById('passModal').classList.contains('open')) {
+      consumePendingShare();
+    }
   }
 
   function selectCustomUser() {
@@ -936,7 +1295,7 @@
     document.getElementById('userModal').classList.add('open');
   }
 
-  // 新規投稿モーダルを開く
+  // 新規投稿モーダル
   function openPostModal() {
     if (!currentUser) { openUserModal(); return; }
     editingItemId = null;
@@ -948,11 +1307,12 @@
     document.getElementById('inTitle').value = '';
     document.getElementById('inComment').value = '';
     document.getElementById('fetchStatus').textContent = '';
+    hideDupWarn();
     clearSelectedImage();
     document.getElementById('postModal').classList.add('open');
   }
 
-  // 既存投稿の編集モーダルを開く
+  // 編集モーダル
   function openEditModal(id) {
     if (!currentUser) { openUserModal(); return; }
     const item = allItems.find(x => String(x.id) === String(id));
@@ -968,6 +1328,7 @@
     document.getElementById('inTitle').value = item.title || '';
     document.getElementById('inComment').value = item.comment || '';
     document.getElementById('fetchStatus').textContent = '';
+    hideDupWarn();
 
     clearSelectedImage();
     if (item.image) {
@@ -986,7 +1347,88 @@
 
   function closePostModal() {
     editingItemId = null;
+    hideDupWarn();
     document.getElementById('postModal').classList.remove('open');
+  }
+
+  // ==========================================
+  // 重複投稿チェック
+  // ==========================================
+  function normalizeUrlKey(rawUrl) {
+    const s = String(rawUrl || '').trim();
+    if (!/^https?:\/\//i.test(s)) return '';
+
+    const yt = s.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/live\/)([A-Za-z0-9_-]{11})/i);
+    if (yt) return 'yt:' + yt[1];
+
+    if (/amazon\.|amzn\./i.test(s)) {
+      const asin = s.match(/(?:\/dp\/|\/gp\/product\/|\/ASIN\/)([A-Z0-9]{10})/i);
+      if (asin) return 'amz:' + asin[1].toUpperCase();
+    }
+
+    try {
+      const u = new URL(s);
+      const dropParams = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'si', 'fbclid', 'gclid', 'ref', 't'];
+      dropParams.forEach(p => u.searchParams.delete(p));
+      const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+      const path = u.pathname.replace(/\/+$/, '');
+      const query = u.searchParams.toString();
+      return host + path + (query ? '?' + query : '');
+    } catch (_) {
+      return s.toLowerCase();
+    }
+  }
+
+  function findDuplicateItem(url) {
+    const key = normalizeUrlKey(url);
+    if (!key) return null;
+    return allItems.find(item => {
+      if (editingItemId && String(item.id) === String(editingItemId)) return false;
+      return normalizeUrlKey(item.url) === key;
+    }) || null;
+  }
+
+  function hideDupWarn() {
+    const box = document.getElementById('dupWarn');
+    box.style.display = 'none';
+    box.innerHTML = '';
+  }
+
+  function checkDuplicateFromInput() {
+    const raw = document.getElementById('inUrl').value.trim();
+    const { url } = parseSharedInput(raw);
+    const dup = findDuplicateItem(url);
+    const box = document.getElementById('dupWarn');
+    if (dup) {
+      box.innerHTML = `
+        <div>⚠️ <strong>${escapeHtml(dup.author)}</strong> がすでに「${escapeHtml(dup.title)}」として投稿済みです。</div>
+        <button type="button" onclick="jumpToCard('${escapeHtml(dup.id)}')">該当カードを見てリプライする</button>
+      `;
+      box.style.display = 'block';
+    } else {
+      hideDupWarn();
+    }
+  }
+
+  function jumpToCard(id) {
+    closePostModal();
+    // 絞り込みで見つからない状態を防ぐためリセット
+    selectedCat = 'すべて';
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.textContent === 'すべて'));
+    document.getElementById('filterStatus').value = '';
+    document.getElementById('filterAuthor').value = '';
+    document.getElementById('filterKeyword').value = '';
+    openReplyIds.add(id);
+    render();
+
+    setTimeout(() => {
+      const el = document.getElementById('card-' + id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('highlight');
+        setTimeout(() => el.classList.remove('highlight'), 2400);
+      }
+    }, 60);
   }
 
   // Microlink 日次カウンター
@@ -1081,6 +1523,136 @@
     const nextUri = `map://${parsed.lat},${parsed.lng},${nextZoom}`;
     document.getElementById('inImage').value = nextUri;
     showPreview(nextUri);
+  }
+
+  // ==========================================
+  // 全スポット1枚地図モーダル（Leaflet）
+  // ==========================================
+  function getMappableSpots(items) {
+    return items
+      .map(item => ({ item, coord: parseMapUri(item.image) }))
+      .filter(x => x.coord !== null);
+  }
+
+  function openAllSpotsMap() {
+    const spots = getMappableSpots(getFilteredItems());
+    if (spots.length === 0) {
+      alert('地図座標を持つスポット投稿がまだありません（Googleマップのリンクで投稿するとピンが表示されます）。');
+      return;
+    }
+
+    document.getElementById('spotsMapTitle').textContent = `🗺️ スポット地図（${spots.length}件）`;
+    document.getElementById('spotsMapModal').classList.add('open');
+
+    setTimeout(() => {
+      if (typeof L === 'undefined') {
+        document.getElementById('spotsMapHint').textContent = '地図ライブラリの読み込みに失敗しました。再読み込みしてください。';
+        return;
+      }
+
+      if (leafletMap) {
+        leafletMap.remove();
+        leafletMap = null;
+      }
+
+      leafletMap = L.map('allSpotsMap');
+      const hasOverseas = spots.some(s => !(s.coord.lat >= 20 && s.coord.lat <= 46 && s.coord.lng >= 122 && s.coord.lng <= 154));
+      if (hasOverseas) {
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '© OpenStreetMap'
+        }).addTo(leafletMap);
+      } else {
+        L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '地理院地図'
+        }).addTo(leafletMap);
+      }
+
+      const bounds = [];
+      spots.forEach(({ item, coord }) => {
+        const safeUrl = /^https?:\/\//i.test(item.url) ? item.url : '#';
+        const popupHtml = `
+          <div style="font-size:13px;line-height:1.45;min-width:160px;">
+            <div style="font-weight:700;margin-bottom:3px;">${escapeHtml(item.title)}</div>
+            <div style="font-size:11px;color:#666;margin-bottom:4px;">👤 ${escapeHtml(item.author)} ／ ${escapeHtml(item.status)}</div>
+            ${item.comment ? `<div style="background:#f4f4f2;padding:5px 7px;border-radius:6px;font-size:12px;margin-bottom:6px;">${escapeHtml(item.comment)}</div>` : ''}
+            <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:#0f766e;text-decoration:none;">Googleマップで開く →</a>
+          </div>
+        `;
+        L.marker([coord.lat, coord.lng]).addTo(leafletMap).bindPopup(popupHtml);
+        bounds.push([coord.lat, coord.lng]);
+      });
+
+      if (bounds.length === 1) {
+        leafletMap.setView(bounds[0], 15);
+      } else {
+        leafletMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+      }
+      leafletMap.invalidateSize();
+    }, 80);
+  }
+
+  function closeAllSpotsMap() {
+    document.getElementById('spotsMapModal').classList.remove('open');
+  }
+
+  // ==========================================
+  // ランダム1件ガチャ（🎲）
+  // ==========================================
+  function openGachaModal() {
+    const candidates = getFilteredItems();
+    if (candidates.length === 0) {
+      alert('対象となる投稿がありません');
+      return;
+    }
+    rollGacha();
+    document.getElementById('gachaModal').classList.add('open');
+  }
+
+  function rollGacha() {
+    const candidates = getFilteredItems();
+    if (candidates.length === 0) return;
+
+    let pool = candidates;
+    if (candidates.length > 1 && lastGachaId) {
+      pool = candidates.filter(x => x.id !== lastGachaId);
+    }
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    lastGachaId = pick.id;
+
+    const safeUrl = /^https?:\/\//i.test(pick.url) ? pick.url : '#';
+    const isBookOrShop = pick.category === '本' || pick.category === '買い物';
+    const fallbackBg = CAT_COLORS[pick.category] || '#3f3f46';
+
+    let thumbHtml = '';
+    if (parseMapUri(pick.image)) {
+      thumbHtml = renderMapThumbHtml(pick.image);
+    } else if (pick.image && isValidImageSrc(pick.image)) {
+      thumbHtml = `<img src="${escapeHtml(pick.image)}" alt="" />`;
+    } else {
+      thumbHtml = `<div class="thumb-fallback" style="background:${fallbackBg};">${escapeHtml(pick.category)}</div>`;
+    }
+
+    document.getElementById('gachaResult').innerHTML = `
+      <div class="gacha-card">
+        <div class="thumb-wrap ${isBookOrShop ? 'contain' : ''}">
+          ${thumbHtml}
+          <span class="badge-cat">${escapeHtml(pick.category)}</span>
+          <span class="badge-status st-${escapeHtml(pick.status)}">${escapeHtml(pick.status)}</span>
+        </div>
+        <div class="gacha-body">
+          <div class="gacha-title">${escapeHtml(pick.title)}</div>
+          ${pick.comment ? `<div class="card-comment">${escapeHtml(pick.comment)}</div>` : ''}
+          <div class="gacha-meta">👤 ${escapeHtml(pick.author)} ／ ${formatDate(pick.createdAt)}</div>
+        </div>
+      </div>
+    `;
+    document.getElementById('gachaOpenLink').href = safeUrl;
+  }
+
+  function closeGachaModal() {
+    document.getElementById('gachaModal').classList.remove('open');
   }
 
   // 画像プレビュー管理
@@ -1272,35 +1844,39 @@
   }
 
   // 一覧読み込み
-  async function loadItems() {
+  async function loadItems(isManualRefresh) {
     const empty = document.getElementById('emptyState');
-    const baseUrl = CONFIG.GAS_URL.trim();
-    empty.style.display = 'block';
-    empty.textContent = '読み込み中...';
+    const refreshBtn = document.getElementById('refreshBtn');
+    refreshBtn.classList.add('spinning');
+
+    if (allItems.length === 0) {
+      empty.style.display = 'block';
+      empty.textContent = '読み込み中...';
+    }
 
     try {
-      const sep = baseUrl.includes('?') ? '&' : '?';
-      const res = await fetch(baseUrl + sep + 'action=list', {
-        method: 'GET',
-        redirect: 'follow',
-        cache: 'no-store'
-      });
-      const text = await res.text();
-      let data;
-      try {
-        data = JSON.parse(text);
-      } catch (_) {
-        empty.textContent = `GASの応答エラー (HTTP ${res.status})`;
-        return;
-      }
+      const data = await apiGet({ action: 'list' });
       if (data.ok) {
         allItems = data.items || [];
+        syncAuthorFilter();
         render();
+        // 次回アクセス時のNEW判定用に現在時刻を保存（今回の表示中は lastVisitIso を保持）
+        localStorage.setItem('cf_last_visit', new Date().toISOString());
       } else {
+        empty.style.display = 'block';
         empty.textContent = '読み込みエラー: ' + data.error;
       }
-    } catch (_) {
-      empty.textContent = '通信エラーが発生しました';
+    } catch (err) {
+      if (err && err.message !== 'AUTH_REQUIRED') {
+        if (allItems.length === 0) {
+          empty.style.display = 'block';
+          empty.textContent = '通信エラーが発生しました';
+        } else if (isManualRefresh) {
+          alert('更新に失敗しました');
+        }
+      }
+    } finally {
+      refreshBtn.classList.remove('spinning');
     }
   }
 
@@ -1315,6 +1891,7 @@
     if (extractedTitle && !document.getElementById('inTitle').value.trim()) {
       document.getElementById('inTitle').value = extractedTitle;
     }
+    checkDuplicateFromInput();
 
     const status = document.getElementById('fetchStatus');
     const btn = document.getElementById('fetchBtn');
@@ -1325,13 +1902,7 @@
     let gotImage = '';
 
     try {
-      const baseUrl = CONFIG.GAS_URL.trim();
-      const sep = baseUrl.includes('?') ? '&' : '?';
-      const res = await fetch(baseUrl + sep + 'action=preview&url=' + encodeURIComponent(url), {
-        redirect: 'follow',
-        cache: 'no-store'
-      });
-      const data = await res.json();
+      const data = await apiGet({ action: 'preview', url });
       if (data.ok && data.data) {
         const d = data.data;
         if (d.category) document.getElementById('inCategory').value = d.category;
@@ -1426,12 +1997,7 @@
     };
 
     try {
-      const res = await fetch(CONFIG.GAS_URL.trim(), {
-        method: 'POST',
-        redirect: 'follow',
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
+      const data = await apiPost(payload);
       if (data.ok) {
         if (isEdit) {
           const target = allItems.find(x => String(x.id) === String(editingItemId));
@@ -1447,13 +2013,15 @@
           render();
         } else {
           closePostModal();
-          await loadItems();
+          await loadItems(false);
         }
       } else {
         alert((isEdit ? '更新' : '投稿') + 'に失敗しました: ' + data.error);
       }
-    } catch (_) {
-      alert('通信エラーが発生しました');
+    } catch (err) {
+      if (err && err.message !== 'AUTH_REQUIRED') {
+        alert('通信エラーが発生しました');
+      }
     } finally {
       btn.disabled = false;
       btn.textContent = editingItemId ? '更新する' : '投稿する';
@@ -1474,11 +2042,7 @@
     render();
 
     try {
-      await fetch(CONFIG.GAS_URL.trim(), {
-        method: 'POST',
-        redirect: 'follow',
-        body: JSON.stringify({ action: 'react', id, type, user: currentUser })
-      });
+      await apiPost({ action: 'react', id, type, user: currentUser });
     } catch (_) {}
   }
 
@@ -1513,20 +2077,17 @@
     render();
 
     try {
-      const res = await fetch(CONFIG.GAS_URL.trim(), {
-        method: 'POST',
-        redirect: 'follow',
-        body: JSON.stringify({ action: 'reply', id, author: currentUser, text })
-      });
-      const data = await res.json();
+      const data = await apiPost({ action: 'reply', id, author: currentUser, text });
       if (data.ok && Array.isArray(data.replies)) {
         item.replies = data.replies;
         render();
       }
-    } catch (_) {
+    } catch (err) {
       item.replies = item.replies.filter(r => r.id !== tempId);
       render();
-      alert('リプライの送信に失敗しました');
+      if (err && err.message !== 'AUTH_REQUIRED') {
+        alert('リプライの送信に失敗しました');
+      }
     }
   }
 
@@ -1540,11 +2101,7 @@
     render();
 
     try {
-      await fetch(CONFIG.GAS_URL.trim(), {
-        method: 'POST',
-        redirect: 'follow',
-        body: JSON.stringify({ action: 'deleteReply', id: itemId, replyId })
-      });
+      await apiPost({ action: 'deleteReply', id: itemId, replyId });
     } catch (_) {}
   }
 
@@ -1553,20 +2110,18 @@
     if (!confirm('この投稿を削除しますか？')) return;
     allItems = allItems.filter(x => x.id !== id);
     openReplyIds.delete(id);
+    syncAuthorFilter();
     render();
     try {
-      await fetch(CONFIG.GAS_URL.trim(), {
-        method: 'POST',
-        redirect: 'follow',
-        body: JSON.stringify({ action: 'delete', id })
-      });
+      await apiPost({ action: 'delete', id });
     } catch (_) {}
   }
 
-  // 一覧描画
-  function render() {
+  // 絞り込み＋並び替え済みの配列を返す
+  function getFilteredItems() {
     const fStatus = document.getElementById('filterStatus').value;
     const fAuthor = document.getElementById('filterAuthor').value;
+    const sortBy = document.getElementById('sortOrder').value;
     const kw = document.getElementById('filterKeyword').value.trim().toLowerCase();
 
     const filtered = allItems.filter(item => {
@@ -1581,6 +2136,41 @@
       return true;
     });
 
+    if (sortBy === 'want') {
+      return [...filtered].sort((a, b) =>
+        ((b.reactions && b.reactions.want && b.reactions.want.length) || 0) -
+        ((a.reactions && a.reactions.want && a.reactions.want.length) || 0)
+      );
+    }
+    if (sortBy === 'seen') {
+      return [...filtered].sort((a, b) =>
+        ((b.reactions && b.reactions.seen && b.reactions.seen.length) || 0) -
+        ((a.reactions && a.reactions.seen && a.reactions.seen.length) || 0)
+      );
+    }
+    if (sortBy === 'replies') {
+      return [...filtered].sort((a, b) =>
+        ((b.replies && b.replies.length) || 0) -
+        ((a.replies && a.replies.length) || 0)
+      );
+    }
+    return filtered; // デフォルト: 新着順
+  }
+
+  // 一覧描画
+  function render() {
+    const filtered = getFilteredItems();
+
+    // スポットタブ選択時に「1枚の地図でまとめて見る」バーを表示
+    const spotBar = document.getElementById('spotMapBar');
+    const mappableCount = getMappableSpots(filtered).length;
+    if (selectedCat === 'スポット' && mappableCount > 0) {
+      document.getElementById('spotMapBtn').textContent = `🗺️ 絞り込み中のスポットを1枚の地図で見る（${mappableCount}件）`;
+      spotBar.classList.add('visible');
+    } else {
+      spotBar.classList.remove('visible');
+    }
+
     const grid = document.getElementById('cardGrid');
     const empty = document.getElementById('emptyState');
 
@@ -1592,6 +2182,8 @@
     }
 
     empty.style.display = 'none';
+    const lastVisitMs = lastVisitIso ? Date.parse(lastVisitIso) : 0;
+
     grid.innerHTML = filtered.map(item => {
       const safeUrl = /^https?:\/\//i.test(item.url) ? item.url : '#';
       const isBookOrShop = item.category === '本' || item.category === '買い物';
@@ -1607,14 +2199,25 @@
         thumbHtml = `<div class="thumb-fallback" style="background:${fallbackBg};">${escapeHtml(item.category)}</div>`;
       }
 
+      const itemMs = item.createdAt ? Date.parse(item.createdAt) : 0;
+      const isNewPost = lastVisitMs > 0 && itemMs > lastVisitMs && item.author !== currentUser;
+
       const seenList = (item.reactions && item.reactions.seen) || [];
       const wantList = (item.reactions && item.reactions.want) || [];
       const seenActive = seenList.includes(currentUser) ? ' active' : '';
       const wantActive = wantList.includes(currentUser) ? ' active' : '';
 
       const replies = Array.isArray(item.replies) ? item.replies : [];
+      const hasNewReply = lastVisitMs > 0 && replies.some(r =>
+        r.createdAt && Date.parse(r.createdAt) > lastVisitMs && r.author !== currentUser
+      );
       const isRepliesOpen = openReplyIds.has(item.id);
       const replyActive = isRepliesOpen ? ' active' : '';
+
+      const whoParts = [];
+      if (seenList.length > 0) whoParts.push(`<span>👀 ${escapeHtml(seenList.join('・'))}</span>`);
+      if (wantList.length > 0) whoParts.push(`<span>🔥 ${escapeHtml(wantList.join('・'))}</span>`);
+      const reactWhoHtml = whoParts.length > 0 ? `<div class="react-who">${whoParts.join('')}</div>` : '';
 
       const dateStr = formatDate(item.createdAt);
       const isOwner = item.author === currentUser;
@@ -1646,12 +2249,13 @@
       ` : '';
 
       return `
-        <article class="card">
+        <article class="card" id="card-${escapeHtml(item.id)}">
           <a class="card-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
             <div class="thumb-wrap ${isBookOrShop ? 'contain' : ''}">
               ${thumbHtml}
               <span class="badge-cat">${escapeHtml(item.category)}</span>
               <span class="badge-status st-${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>
+              ${isNewPost ? `<span class="badge-new">NEW</span>` : ''}
             </div>
             <div class="card-body">
               <div class="card-title">${escapeHtml(item.title)}</div>
@@ -1664,14 +2268,14 @@
           </a>
           <div class="card-footer">
             <div class="react-group">
-              <button class="react-btn${seenActive}" title="${escapeHtml(seenList.join(', '))}" onclick="toggleReact('${item.id}','seen')">
+              <button class="react-btn${seenActive}" onclick="toggleReact('${item.id}','seen')">
                 👀 見た ${seenList.length || ''}
               </button>
-              <button class="react-btn${wantActive}" title="${escapeHtml(wantList.join(', '))}" onclick="toggleReact('${item.id}','want')">
+              <button class="react-btn${wantActive}" onclick="toggleReact('${item.id}','want')">
                 🔥 気になる ${wantList.length || ''}
               </button>
               <button class="react-btn${replyActive}" onclick="toggleReplies('${item.id}')">
-                💬 ${replies.length || ''}
+                💬 ${replies.length || ''} ${hasNewReply ? '<span class="reply-new-dot"></span>' : ''}
               </button>
             </div>
             ${isOwner ? `
@@ -1681,6 +2285,7 @@
               </div>
             ` : ''}
           </div>
+          ${reactWhoHtml}
           ${replySectionHtml}
         </article>
       `;
