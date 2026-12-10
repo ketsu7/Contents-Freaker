@@ -2,8 +2,17 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Contents Freaker</title>
+
+  <!-- PWA設定 -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#1c1c1e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Freaker" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
   <style>
     :root {
       --bg: #f6f6f4;
@@ -22,7 +31,7 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      padding-bottom: 90px;
+      padding-bottom: calc(90px + env(safe-area-inset-bottom));
     }
 
     /* Header */
@@ -33,7 +42,7 @@
       background: rgba(246, 246, 244, 0.92);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
     }
     .header-inner {
       max-width: 1040px;
@@ -41,12 +50,31 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
     }
     .brand {
       font-size: 17px;
       font-weight: 800;
       letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .install-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
       white-space: nowrap;
     }
     .user-pill {
@@ -346,7 +374,7 @@
     .fab {
       position: fixed;
       right: 20px;
-      bottom: 24px;
+      bottom: calc(24px + env(safe-area-inset-bottom));
       z-index: 30;
       background: var(--accent);
       color: #fff;
@@ -503,6 +531,15 @@
       cursor: pointer;
     }
     .name-choice:hover { background: var(--accent); color: #fff; }
+    .guide-list {
+      padding-left: 18px;
+      font-size: 13.5px;
+      color: #3a3a3c;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
   </style>
 </head>
 <body>
@@ -510,7 +547,10 @@
 <header>
   <div class="header-inner">
     <div class="brand">Contents Freaker</div>
-    <button class="user-pill" id="userBtn" onclick="openUserModal()">👤 未設定</button>
+    <div class="header-actions">
+      <button class="install-pill" id="installBtn" onclick="handleInstallClick()" style="display:none;">📲 アプリ化</button>
+      <button class="user-pill" id="userBtn" onclick="openUserModal()">👤 未設定</button>
+    </div>
   </div>
 </header>
 
@@ -605,6 +645,17 @@
   </div>
 </div>
 
+<!-- アプリ化ガイドモーダル（iPhone / 手動向け） -->
+<div class="modal-backdrop" id="installGuideModal">
+  <div class="modal">
+    <h2>ホーム画面にアプリとして追加</h2>
+    <ol class="guide-list" id="installGuideList"></ol>
+    <div class="modal-actions">
+      <button type="button" class="btn-submit" onclick="closeInstallGuide()">閉じる</button>
+    </div>
+  </div>
+</div>
+
 <script>
   // ==========================================
   // 設定
@@ -630,10 +681,76 @@
   let selectedCat = 'すべて';
   let currentUser = localStorage.getItem('cf_user') || '';
   let uploadedImageDataUrl = '';
+  let deferredPrompt = null;
   const openReplyIds = new Set();
+
+  // PWA Service Worker 登録＆インストール導線制御
+  function initPWA() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+    const installBtn = document.getElementById('installBtn');
+
+    if (isStandalone) {
+      installBtn.style.display = 'none';
+      return;
+    }
+
+    // 未インストールならボタン表示（Androidはネイティブ実行、iPhone等は手順案内）
+    installBtn.style.display = 'inline-flex';
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'inline-flex';
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+    });
+  }
+
+  async function handleInstallClick() {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        document.getElementById('installBtn').style.display = 'none';
+      }
+      deferredPrompt = null;
+      return;
+    }
+
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const list = document.getElementById('installGuideList');
+    if (isIOS) {
+      list.innerHTML = `
+        <li>Safari でこのページを開きます（LINE内ブラウザ等では追加できません）。</li>
+        <li>画面下の <strong>共有ボタン（四角に上矢印）</strong> をタップします。</li>
+        <li>メニュー内の <strong>「ホーム画面に追加」</strong> を選んで右上の「追加」を押します。</li>
+      `;
+    } else {
+      list.innerHTML = `
+        <li>Chrome でこのページを開きます。</li>
+        <li>右上のメニュー（<strong>⋮</strong>）をタップします。</li>
+        <li><strong>「アプリをインストール」</strong> または <strong>「ホーム画面に追加」</strong> を選びます。</li>
+      `;
+    }
+    document.getElementById('installGuideModal').classList.add('open');
+  }
+
+  function closeInstallGuide() {
+    document.getElementById('installGuideModal').classList.remove('open');
+  }
 
   // 初期化
   window.addEventListener('DOMContentLoaded', () => {
+    initPWA();
     initUI();
     if (!currentUser) {
       openUserModal();
@@ -736,7 +853,7 @@
     document.getElementById('postModal').classList.remove('open');
   }
 
-  // Microlink 日次カウンター（ローカル日付ベース・ブラウザ内に約30バイト保存）
+  // Microlink 日次カウンター
   function getTodayKey() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -935,7 +1052,7 @@
     }
   }
 
-  // URL情報取得（共有テキスト分解 → GAS取得 → 上限内ならMicrolink補完）
+  // URL情報取得
   async function fetchPreview() {
     const raw = document.getElementById('inUrl').value.trim();
     const { url, extractedTitle } = parseSharedInput(raw);
@@ -1105,14 +1222,12 @@
     if (!currentUser) { openUserModal(); return; }
 
     const input = document.getElementById('reply-in-' + id);
-    const btn = document.getElementById('reply-btn-' + id);
     const text = input ? input.value.trim() : '';
     if (!text) return;
 
     const item = allItems.find(x => x.id === id);
     if (!item) return;
 
-    // 画面へ即反映
     if (!Array.isArray(item.replies)) item.replies = [];
     const tempId = 'tmp_' + Date.now();
     item.replies.push({
@@ -1136,7 +1251,6 @@
         render();
       }
     } catch (_) {
-      // 失敗時は仮追加分を戻す
       item.replies = item.replies.filter(r => r.id !== tempId);
       render();
       alert('リプライの送信に失敗しました');
