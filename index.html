@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
   <title>Contents Freaker</title>
 
   <!-- PWA設定 -->
@@ -745,7 +746,7 @@
     <select id="sortOrder" onchange="render()">
       <option value="newest">新着順</option>
       <option value="want">🔥 気になる順</option>
-      <option value="seen">👀 見た順</option>
+      <option value="seen">👀 体験済み順</option>
       <option value="replies">💬 コメント順</option>
     </select>
     <input type="search" id="filterKeyword" placeholder="タイトル・一言・返信で検索..." oninput="render()" />
@@ -870,7 +871,7 @@
   // ==========================================
   const CONFIG = {
     GAS_URL: 'https://script.google.com/macros/s/AKfycbzDw909DiK1hSfMlOZstQbOyCWCSRvh6GOer8OIxjdAFSlCaXTRI43z9Cvp9VdoL-dDmg/exec',
-    MEMBERS: ['たくみ', 'メンバー2', 'メンバー3', 'メンバー4', 'メンバー5', 'メンバー6', 'メンバー7', 'メンバー8'],
+    MEMBERS: ['たくみ', 'のぶ', 'たいら', 'けんた', 'りゅう', 'あつや', 'まさひろ', 'じゅんり'],
     CATEGORIES: ['YouTube', 'Netflix', 'Prime Video', '本', '買い物', 'スポット', 'その他'],
     STATUSES: ['激推し', '見た・読んだ', '買った', '行った', '気になる・見たい', '視聴中'],
     MICROLINK_DAILY_LIMIT: 45
@@ -885,6 +886,21 @@
     'スポット': '#0f766e',
     'その他': '#3f3f46'
   };
+
+  // カテゴリごとのリアクション文言設定
+  const REACT_LABELS = {
+    'YouTube':     { seenIcon: '👀', seenText: '見た',   wantIcon: '🔥', wantText: '気になる' },
+    'Netflix':     { seenIcon: '👀', seenText: '見た',   wantIcon: '🔥', wantText: '気になる' },
+    'Prime Video': { seenIcon: '👀', seenText: '見た',   wantIcon: '🔥', wantText: '気になる' },
+    '本':          { seenIcon: '📖', seenText: '読んだ', wantIcon: '🔥', wantText: '読みたい' },
+    '買い物':      { seenIcon: '🛒', seenText: '買った', wantIcon: '🔥', wantText: '欲しい' },
+    'スポット':    { seenIcon: '📍', seenText: '行った', wantIcon: '🔥', wantText: '行きたい' },
+    'その他':      { seenIcon: '👀', seenText: '見た',   wantIcon: '🔥', wantText: '気になる' }
+  };
+
+  function getReactLabel(category) {
+    return REACT_LABELS[category] || REACT_LABELS['その他'];
+  }
 
   let allItems = [];
   let selectedCat = 'すべて';
@@ -1963,6 +1979,7 @@
       const safeUrl = /^https?:\/\//i.test(item.url) ? item.url : '#';
       const isBookOrShop = item.category === '本' || item.category === '買い物';
       const fallbackBg = CAT_COLORS[item.category] || '#3f3f46';
+      const rl = getReactLabel(item.category);
 
       let thumbHtml = '';
       if (parseMapUri(item.image)) {
@@ -1990,8 +2007,8 @@
       const replyActive = isRepliesOpen ? ' active' : '';
 
       const whoParts = [];
-      if (seenList.length > 0) whoParts.push(`<span>👀 ${escapeHtml(seenList.join('・'))}</span>`);
-      if (wantList.length > 0) whoParts.push(`<span>🔥 ${escapeHtml(wantList.join('・'))}</span>`);
+      if (seenList.length > 0) whoParts.push(`<span>${rl.seenIcon} ${escapeHtml(seenList.join('・'))}</span>`);
+      if (wantList.length > 0) whoParts.push(`<span>${rl.wantIcon} ${escapeHtml(wantList.join('・'))}</span>`);
       const reactWhoHtml = whoParts.length > 0 ? `<div class="react-who">${whoParts.join('')}</div>` : '';
 
       const dateStr = formatDate(item.createdAt);
@@ -2044,10 +2061,10 @@
           <div class="card-footer">
             <div class="react-group">
               <button class="react-btn${seenActive}" onclick="toggleReact('${item.id}','seen')">
-                👀 見た ${seenList.length || ''}
+                ${rl.seenIcon} ${rl.seenText} ${seenList.length || ''}
               </button>
               <button class="react-btn${wantActive}" onclick="toggleReact('${item.id}','want')">
-                🔥 気になる ${wantList.length || ''}
+                ${rl.wantIcon} ${rl.wantText} ${wantList.length || ''}
               </button>
               <button class="react-btn${replyActive}" onclick="toggleReplies('${item.id}')">
                 💬 ${replies.length || ''} ${hasNewReply ? '<span class="reply-new-dot"></span>' : ''}
