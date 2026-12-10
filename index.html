@@ -331,19 +331,53 @@
       font-weight: 600;
       cursor: pointer;
     }
+    .img-tools {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    .btn-sub {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-sub:hover { background: var(--accent-soft); }
     .preview-box {
+      position: relative;
       margin-top: 8px;
       border: 1px solid var(--border);
       border-radius: 10px;
       overflow: hidden;
       display: none;
+      background: #f0f0ec;
     }
     .preview-box img {
       width: 100%;
       max-height: 180px;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
-      background: #eee;
+    }
+    .preview-clear {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      border: none;
+      background: rgba(0, 0, 0, 0.72);
+      color: #fff;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
     }
     .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
     .modal-actions {
@@ -428,13 +462,12 @@
     <h2>コンテンツを共有</h2>
 
     <div class="field">
-      <label>URL（貼るとタイトル・サムネを自動取得）</label>
+      <label>URL（Amazon共有テキストの丸ごと貼り付けもOK）</label>
       <div class="url-row">
-        <input type="url" id="inUrl" placeholder="https://..." />
+        <input type="text" inputmode="url" id="inUrl" placeholder="https://... または共有テキスト" />
         <button type="button" id="fetchBtn" onclick="fetchPreview()">取得</button>
       </div>
       <div class="hint" id="fetchStatus"></div>
-      <div class="preview-box" id="previewBox"><img id="previewImg" alt="" /></div>
     </div>
 
     <div class="field">
@@ -453,8 +486,18 @@
     </div>
 
     <div class="field">
-      <label>サムネ画像URL（自動取得できなかった場合のみ任意）</label>
-      <input type="url" id="inImage" placeholder="空のままでもOK" oninput="updatePreviewImg()" />
+      <label>サムネ画像（自動取得できない場合はスクショ選択 or 画像ペースト）</label>
+      <input type="url" id="inImage" placeholder="画像URL（空のままでもOK）" oninput="onManualImageUrlInput()" />
+      <div class="img-tools">
+        <label class="btn-sub" for="inFile">📷 スクショ・写真を選ぶ</label>
+        <input type="file" id="inFile" accept="image/*" style="display:none;" onchange="handleImageFile(this.files[0])" />
+        <button type="button" class="btn-sub" onclick="pasteImageFromClipboard()">📋 コピー画像を貼付</button>
+      </div>
+      <div class="hint" id="imgHint">※モーダル表示中に画像をそのままペースト（Ctrl+V / 長押し貼付）しても反映されます</div>
+      <div class="preview-box" id="previewBox">
+        <img id="previewImg" alt="" />
+        <button type="button" class="preview-clear" onclick="clearSelectedImage()">✕ クリア</button>
+      </div>
     </div>
 
     <div class="field">
@@ -486,10 +529,10 @@
 
 <script>
   // ==========================================
-  // 設定（ここだけ書き換えて使ってください）
+  // 設定（GAS_URLは必ず末尾が /exec のURLを設定）
   // ==========================================
   const CONFIG = {
-    GAS_URL: 'https://script.google.com/macros/s/AKfycbzDw909DiK1hSfMlOZstQbOyCWCSRvh6GOer8OIxjdAFSlCaXTRI43z9Cvp9VdoL-dDmg/exec',
+    GAS_URL: 'https://script.google.com/macros/s/ここにデプロイID/exec',
     MEMBERS: ['たくみ', 'メンバー2', 'メンバー3', 'メンバー4', 'メンバー5', 'メンバー6', 'メンバー7', 'メンバー8'],
     CATEGORIES: ['YouTube', 'Netflix', 'Prime Video', '本', '買い物', 'その他'],
     STATUSES: ['激推し', '見た・読んだ', '買った', '気になる・見たい', '視聴中']
@@ -507,6 +550,7 @@
   let allItems = [];
   let selectedCat = 'すべて';
   let currentUser = localStorage.getItem('cf_user') || '';
+  let uploadedImageDataUrl = ''; // スクショ・ペースト画像の圧縮済みData URL
 
   // 初期化
   window.addEventListener('DOMContentLoaded', () => {
@@ -518,17 +562,31 @@
     }
     loadItems();
 
-    // URL貼り付け時に自動取得
+    // URL欄への貼り付け時に自動分解＆情報取得
     document.getElementById('inUrl').addEventListener('paste', () => {
       setTimeout(() => {
-        const val = document.getElementById('inUrl').value.trim();
-        if (/^https?:\/\//i.test(val)) fetchPreview();
+        const raw = document.getElementById('inUrl').value.trim();
+        if (/https?:\/\//i.test(raw)) fetchPreview();
       }, 80);
+    });
+
+    // モーダル表示中の画像ペースト対応（PC/スマホ共通）
+    document.addEventListener('paste', (e) => {
+      if (!document.getElementById('postModal').classList.contains('open')) return;
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) handleImageFile(file);
+          return;
+        }
+      }
     });
   });
 
   function initUI() {
-    // カテゴリタブ
     const tabs = document.getElementById('catTabs');
     ['すべて', ...CONFIG.CATEGORIES].forEach(c => {
       const btn = document.createElement('button');
@@ -542,7 +600,6 @@
       tabs.appendChild(btn);
     });
 
-    // セレクトボックス初期化
     const inCat = document.getElementById('inCategory');
     CONFIG.CATEGORIES.forEach(c => inCat.add(new Option(c, c)));
 
@@ -556,7 +613,6 @@
     const fAuthor = document.getElementById('filterAuthor');
     CONFIG.MEMBERS.forEach(m => fAuthor.add(new Option(m, m)));
 
-    // ユーザー選択ボタン
     const nameGrid = document.getElementById('nameGrid');
     CONFIG.MEMBERS.forEach(m => {
       const b = document.createElement('button');
@@ -592,10 +648,9 @@
     if (!currentUser) { openUserModal(); return; }
     document.getElementById('inUrl').value = '';
     document.getElementById('inTitle').value = '';
-    document.getElementById('inImage').value = '';
     document.getElementById('inComment').value = '';
     document.getElementById('fetchStatus').textContent = '';
-    document.getElementById('previewBox').style.display = 'none';
+    clearSelectedImage();
     document.getElementById('postModal').classList.add('open');
   }
 
@@ -603,32 +658,188 @@
     document.getElementById('postModal').classList.remove('open');
   }
 
-  function updatePreviewImg() {
-    const imgUrl = document.getElementById('inImage').value.trim();
+  // 画像プレビュー管理
+  function isValidImageSrc(src) {
+    return /^https?:\/\//i.test(src) || /^data:image\/(jpeg|png|webp|gif);base64,/i.test(src);
+  }
+
+  function showPreview(src) {
     const box = document.getElementById('previewBox');
     const img = document.getElementById('previewImg');
-    if (imgUrl && /^https?:\/\//i.test(imgUrl)) {
-      img.src = imgUrl;
+    if (src && isValidImageSrc(src)) {
+      img.src = src;
       box.style.display = 'block';
     } else {
+      img.removeAttribute('src');
       box.style.display = 'none';
     }
+  }
+
+  function onManualImageUrlInput() {
+    uploadedImageDataUrl = '';
+    document.getElementById('inFile').value = '';
+    const url = document.getElementById('inImage').value.trim();
+    showPreview(url);
+    document.getElementById('imgHint').textContent = '※モーダル表示中に画像をそのままペーストしても反映されます';
+  }
+
+  function clearSelectedImage() {
+    uploadedImageDataUrl = '';
+    document.getElementById('inImage').value = '';
+    document.getElementById('inFile').value = '';
+    document.getElementById('imgHint').textContent = '※モーダル表示中に画像をそのままペーストしても反映されます';
+    showPreview('');
+  }
+
+  // クリップボードボタンから画像貼付
+  async function pasteImageFromClipboard() {
+    const hint = document.getElementById('imgHint');
+    if (!navigator.clipboard || !navigator.clipboard.read) {
+      hint.textContent = 'このブラウザはボタン貼付に未対応です。スクショ選択または画像URL入力を使ってください。';
+      return;
+    }
+    try {
+      const clipItems = await navigator.clipboard.read();
+      for (const item of clipItems) {
+        const imgType = item.types.find(t => t.startsWith('image/'));
+        if (imgType) {
+          const blob = await item.getType(imgType);
+          await handleImageFile(blob);
+          return;
+        }
+      }
+      hint.textContent = 'クリップボードに画像が見つかりませんでした（画像を長押し→コピーしてから押してください）。';
+    } catch (_) {
+      hint.textContent = 'クリップボードの読み取りが許可されませんでした。スクショ選択を使ってください。';
+    }
+  }
+
+  // 画像を長辺400px以下・セル上限内に収まるJPEGへ自動圧縮
+  async function handleImageFile(file) {
+    if (!file) return;
+    const hint = document.getElementById('imgHint');
+    hint.textContent = '画像を圧縮中...';
+
+    try {
+      const dataUrl = await compressImageForSheet(file);
+      uploadedImageDataUrl = dataUrl;
+      document.getElementById('inImage').value = '';
+      showPreview(dataUrl);
+      const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
+      hint.textContent = `画像をセットしました（軽量圧縮済み：約 ${kb} KB）`;
+    } catch (err) {
+      hint.textContent = '画像の読み込みに失敗しました。別の画像でお試しください。';
+    }
+  }
+
+  function compressImageForSheet(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+
+          // セル上限50,000文字に対し安全マージンを取って38,000文字以下に収める
+          const steps = [
+            { maxSide: 420, quality: 0.72 },
+            { maxSide: 360, quality: 0.62 },
+            { maxSide: 300, quality: 0.55 },
+            { maxSide: 240, quality: 0.50 }
+          ];
+
+          let result = '';
+          for (const step of steps) {
+            const scale = Math.min(1, step.maxSide / Math.max(img.width, img.height));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            canvas.width = w;
+            canvas.height = h;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            result = canvas.toDataURL('image/jpeg', step.quality);
+            if (result.length <= 38000) break;
+          }
+          resolve(result);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // 共有テキスト（例: "商品名 https://amzn.asia/d/xxx"）をURLとタイトルに分解
+  function parseSharedInput(raw) {
+    const match = raw.match(/https?:\/\/[^\s\u3000]+/i);
+    if (!match) return { url: raw.trim(), extractedTitle: '' };
+
+    const url = match[0].replace(/[)\]」』>、。]+$/, '');
+    let rest = raw.replace(match[0], ' ').replace(/\s+/g, ' ').trim();
+    // よくある共有テンプレートの余分な記号や前置きを軽く除去
+    rest = rest
+      .replace(/^Amazon\.co\.jp\s*[:：]\s*/i, '')
+      .replace(/^["'「『]|["'」』]$/g, '')
+      .trim();
+
+    return { url, extractedTitle: rest };
+  }
+
+  // Amazon等のボット対策エラー画面タイトルを弾く判定
+  function isJunkTitle(title) {
+    if (!title) return true;
+    const t = title.trim().toLowerCase();
+    return (
+      t === 'amazon.co.jp' ||
+      t === 'amazon' ||
+      t.includes('robot check') ||
+      t.includes('sorry! something went wrong') ||
+      t.includes('申し訳ありません') ||
+      t.includes('captcha') ||
+      t === 'just a moment...'
+    );
+  }
+
+  function detectCategoryLocal(url) {
+    const u = url.toLowerCase();
+    if (u.includes('youtube.com') || u.includes('youtu.be')) return 'YouTube';
+    if (u.includes('netflix.com')) return 'Netflix';
+    if (u.includes('primevideo.com') || (u.includes('amazon.') && u.includes('/gp/video'))) return 'Prime Video';
+    if (u.includes('amazon.') || u.includes('amzn.')) return '買い物';
+    if (u.includes('bookmeter.com') || u.includes('books.rakuten.co.jp')) return '本';
+    return 'その他';
   }
 
   // 一覧読み込み
   async function loadItems() {
     const empty = document.getElementById('emptyState');
-    if (!CONFIG.GAS_URL.startsWith('http')) {
+    const baseUrl = CONFIG.GAS_URL.trim();
+    if (!baseUrl.startsWith('http') || baseUrl.includes('ここにデプロイID')) {
       empty.style.display = 'block';
-      empty.textContent = 'index.html 内の CONFIG.GAS_URL にデプロイしたGASのURLを設定してください。';
+      empty.textContent = 'index.html 内の CONFIG.GAS_URL にデプロイしたGASのURL（末尾 /exec）を設定してください。';
       return;
     }
     empty.style.display = 'block';
     empty.textContent = '読み込み中...';
 
     try {
-      const res = await fetch(CONFIG.GAS_URL + '?action=list');
-      const data = await res.json();
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      const res = await fetch(baseUrl + sep + 'action=list', {
+        method: 'GET',
+        redirect: 'follow',
+        cache: 'no-store'
+      });
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        empty.textContent = `GASの応答エラー (HTTP ${res.status})：URLの末尾が /exec か確認してください`;
+        return;
+      }
       if (data.ok) {
         allItems = data.items || [];
         render();
@@ -640,48 +851,96 @@
     }
   }
 
-  // URLからメタデータ取得
+  // URLからメタデータ取得（共有テキスト分解 → GAS取得 → 足りなければMicrolink補完）
   async function fetchPreview() {
-    const url = document.getElementById('inUrl').value.trim();
+    const raw = document.getElementById('inUrl').value.trim();
+    const { url, extractedTitle } = parseSharedInput(raw);
     if (!/^https?:\/\//i.test(url)) return;
+
+    // 共有テキストから分解したURL・タイトルを即反映
+    document.getElementById('inUrl').value = url;
+    document.getElementById('inCategory').value = detectCategoryLocal(url);
+    if (extractedTitle && !document.getElementById('inTitle').value.trim()) {
+      document.getElementById('inTitle').value = extractedTitle;
+    }
 
     const status = document.getElementById('fetchStatus');
     const btn = document.getElementById('fetchBtn');
     status.textContent = '情報取得中...';
     btn.disabled = true;
 
+    let gotTitle = '';
+    let gotImage = '';
+
+    // 1. まずGAS側で取得を試みる
     try {
-      const res = await fetch(CONFIG.GAS_URL + '?action=preview&url=' + encodeURIComponent(url));
+      const baseUrl = CONFIG.GAS_URL.trim();
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      const res = await fetch(baseUrl + sep + 'action=preview&url=' + encodeURIComponent(url), {
+        redirect: 'follow',
+        cache: 'no-store'
+      });
       const data = await res.json();
       if (data.ok && data.data) {
         const d = data.data;
         if (d.category) document.getElementById('inCategory').value = d.category;
-        if (d.title) document.getElementById('inTitle').value = d.title;
-        if (d.image) {
-          document.getElementById('inImage').value = d.image;
-          updatePreviewImg();
-        }
-        status.textContent = d.image
-          ? 'タイトル・サムネを取得しました'
-          : '取得完了（サムネが取れないサイトでした。そのままでも投稿できます）';
-      } else {
-        status.textContent = '自動取得できませんでした。タイトルを手入力してください。';
+        if (d.title && !isJunkTitle(d.title)) gotTitle = d.title;
+        if (d.image && /^https?:\/\//i.test(d.image)) gotImage = d.image;
       }
-    } catch (_) {
-      status.textContent = '通信に失敗しました。手入力で投稿できます。';
-    } finally {
-      btn.disabled = false;
+    } catch (_) {}
+
+    // 2. 画像またはタイトルが取れていない場合のみ Microlink API で補完（投稿時の1回のみ）
+    if (!gotImage || (!gotTitle && !extractedTitle)) {
+      status.textContent = '別ルートでサムネ取得中...';
+      try {
+        const mRes = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(url));
+        const mJson = await mRes.json();
+        if (mJson && mJson.status === 'success' && mJson.data) {
+          const md = mJson.data;
+          if (!gotTitle && md.title && !isJunkTitle(md.title)) {
+            gotTitle = md.title
+              .replace(/^Amazon\.co\.jp\s*[:：]\s*/i, '')
+              .replace(/\s*[:：]\s*Amazon\.co\.jp.*$/i, '')
+              .trim();
+          }
+          if (!gotImage && md.image && md.image.url && /^https?:\/\//i.test(md.image.url)) {
+            gotImage = md.image.url;
+          }
+        }
+      } catch (_) {}
     }
+
+    // 結果をフォームへ反映（共有テキストから既にタイトルが取れている場合は壊さない）
+    if (gotTitle) {
+      document.getElementById('inTitle').value = gotTitle;
+    }
+    if (gotImage && !uploadedImageDataUrl) {
+      document.getElementById('inImage').value = gotImage;
+      showPreview(gotImage);
+    }
+
+    if (gotImage) {
+      status.textContent = 'タイトル・サムネを取得しました';
+    } else if (gotTitle || extractedTitle) {
+      status.textContent = 'タイトルは取得しました（サムネが弾かれたため、必要なら下の「スクショを選ぶ」から追加できます）';
+    } else {
+      status.textContent = '自動取得できませんでした。タイトル手入力＆スクショ選択で投稿できます。';
+    }
+
+    btn.disabled = false;
   }
 
   // 投稿送信
   async function submitPost() {
-    const url = document.getElementById('inUrl').value.trim();
-    const title = document.getElementById('inTitle').value.trim();
+    const raw = document.getElementById('inUrl').value.trim();
+    const { url, extractedTitle } = parseSharedInput(raw);
     if (!url || !/^https?:\/\//i.test(url)) {
       alert('有効なURLを入力してください');
       return;
     }
+
+    const title = document.getElementById('inTitle').value.trim() || extractedTitle || url;
+    const finalImage = uploadedImageDataUrl || document.getElementById('inImage').value.trim();
 
     const btn = document.getElementById('submitBtn');
     btn.disabled = true;
@@ -692,15 +951,16 @@
       url,
       category: document.getElementById('inCategory').value,
       status: document.getElementById('inStatus').value,
-      title: title || url,
-      image: document.getElementById('inImage').value.trim(),
+      title,
+      image: finalImage,
       author: currentUser,
       comment: document.getElementById('inComment').value.trim()
     };
 
     try {
-      const res = await fetch(CONFIG.GAS_URL, {
+      const res = await fetch(CONFIG.GAS_URL.trim(), {
         method: 'POST',
+        redirect: 'follow',
         body: JSON.stringify(payload)
       });
       const data = await res.json();
@@ -724,7 +984,6 @@
     const item = allItems.find(x => x.id === id);
     if (!item) return;
 
-    // 画面へ即反映
     if (!item.reactions) item.reactions = { seen: [], want: [] };
     if (!Array.isArray(item.reactions[type])) item.reactions[type] = [];
     const idx = item.reactions[type].indexOf(currentUser);
@@ -733,8 +992,9 @@
     render();
 
     try {
-      await fetch(CONFIG.GAS_URL, {
+      await fetch(CONFIG.GAS_URL.trim(), {
         method: 'POST',
+        redirect: 'follow',
         body: JSON.stringify({ action: 'react', id, type, user: currentUser })
       });
     } catch (_) {}
@@ -746,8 +1006,9 @@
     allItems = allItems.filter(x => x.id !== id);
     render();
     try {
-      await fetch(CONFIG.GAS_URL, {
+      await fetch(CONFIG.GAS_URL.trim(), {
         method: 'POST',
+        redirect: 'follow',
         body: JSON.stringify({ action: 'delete', id })
       });
     } catch (_) {}
@@ -785,7 +1046,8 @@
       const safeUrl = /^https?:\/\//i.test(item.url) ? item.url : '#';
       const isBookOrShop = item.category === '本' || item.category === '買い物';
       const fallbackBg = CAT_COLORS[item.category] || '#3f3f46';
-      const thumbHtml = item.image && /^https?:\/\//i.test(item.image)
+      const hasImg = item.image && isValidImageSrc(item.image);
+      const thumbHtml = hasImg
         ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
            <div class="thumb-fallback" style="display:none;background:${fallbackBg};">${escapeHtml(item.category)}</div>`
         : `<div class="thumb-fallback" style="background:${fallbackBg};">${escapeHtml(item.category)}</div>`;
