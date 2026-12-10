@@ -334,15 +334,22 @@
       color: #fff;
       border-color: #1c1c1e;
     }
-    .del-btn {
-      background: none;
-      border: none;
-      color: #9a9aa0;
-      font-size: 12px;
-      cursor: pointer;
-      padding: 4px;
+    .owner-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
       flex-shrink: 0;
     }
+    .edit-btn, .del-btn {
+      background: none;
+      border: none;
+      color: #8e8e93;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 4px 5px;
+      border-radius: 6px;
+    }
+    .edit-btn:hover { color: var(--text); background: var(--accent-soft); }
     .del-btn:hover { color: #c93b2b; }
 
     /* Replies */
@@ -658,10 +665,10 @@
 
 <button class="fab" onclick="openPostModal()">＋ 投稿する</button>
 
-<!-- 投稿モーダル -->
+<!-- 投稿・編集モーダル -->
 <div class="modal-backdrop" id="postModal">
   <div class="modal">
-    <h2>コンテンツを共有</h2>
+    <h2 id="postModalTitle">コンテンツを共有</h2>
 
     <div class="field">
       <label>URL（Amazon・Googleマップの共有テキスト丸ごと貼付OK）</label>
@@ -751,7 +758,7 @@
   // ==========================================
   const CONFIG = {
     GAS_URL: 'https://script.google.com/macros/s/AKfycbzDw909DiK1hSfMlOZstQbOyCWCSRvh6GOer8OIxjdAFSlCaXTRI43z9Cvp9VdoL-dDmg/exec',
-    MEMBERS: ['たくみ', 'のぶ', 'たいら', 'あつや', 'りゅう', 'けんた', 'まさひろ', 'じゅんり'],
+    MEMBERS: ['たくみ', 'メンバー2', 'メンバー3', 'メンバー4', 'メンバー5', 'メンバー6', 'メンバー7', 'メンバー8'],
     CATEGORIES: ['YouTube', 'Netflix', 'Prime Video', '本', '買い物', 'スポット', 'その他'],
     STATUSES: ['激推し', '見た・読んだ', '買った', '行った', '気になる・見たい', '視聴中'],
     MICROLINK_DAILY_LIMIT: 45
@@ -771,6 +778,7 @@
   let selectedCat = 'すべて';
   let currentUser = localStorage.getItem('cf_user') || '';
   let uploadedImageDataUrl = '';
+  let editingItemId = null;
   let deferredPrompt = null;
   const openReplyIds = new Set();
 
@@ -928,9 +936,15 @@
     document.getElementById('userModal').classList.add('open');
   }
 
+  // 新規投稿モーダルを開く
   function openPostModal() {
     if (!currentUser) { openUserModal(); return; }
+    editingItemId = null;
+    document.getElementById('postModalTitle').textContent = 'コンテンツを共有';
+    document.getElementById('submitBtn').textContent = '投稿する';
     document.getElementById('inUrl').value = '';
+    document.getElementById('inCategory').value = CONFIG.CATEGORIES[0];
+    document.getElementById('inStatus').value = CONFIG.STATUSES[0];
     document.getElementById('inTitle').value = '';
     document.getElementById('inComment').value = '';
     document.getElementById('fetchStatus').textContent = '';
@@ -938,7 +952,40 @@
     document.getElementById('postModal').classList.add('open');
   }
 
+  // 既存投稿の編集モーダルを開く
+  function openEditModal(id) {
+    if (!currentUser) { openUserModal(); return; }
+    const item = allItems.find(x => String(x.id) === String(id));
+    if (!item || item.author !== currentUser) return;
+
+    editingItemId = item.id;
+    document.getElementById('postModalTitle').textContent = '投稿を編集';
+    document.getElementById('submitBtn').textContent = '更新する';
+
+    document.getElementById('inUrl').value = item.url || '';
+    document.getElementById('inCategory').value = CONFIG.CATEGORIES.includes(item.category) ? item.category : 'その他';
+    document.getElementById('inStatus').value = CONFIG.STATUSES.includes(item.status) ? item.status : CONFIG.STATUSES[0];
+    document.getElementById('inTitle').value = item.title || '';
+    document.getElementById('inComment').value = item.comment || '';
+    document.getElementById('fetchStatus').textContent = '';
+
+    clearSelectedImage();
+    if (item.image) {
+      if (/^data:image\//i.test(item.image)) {
+        uploadedImageDataUrl = item.image;
+        showPreview(item.image);
+        document.getElementById('imgHint').textContent = '保存済みの画像を表示中（差し替える場合のみ再選択してください）';
+      } else if (isValidImageSrc(item.image)) {
+        document.getElementById('inImage').value = item.image;
+        showPreview(item.image);
+      }
+    }
+
+    document.getElementById('postModal').classList.add('open');
+  }
+
   function closePostModal() {
+    editingItemId = null;
     document.getElementById('postModal').classList.remove('open');
   }
 
@@ -989,7 +1036,6 @@
     const dx = (xFloat - tx) * 256;
     const dy = (yFloat - ty) * 256;
 
-    // 日本国内は国土地理院（淡色地図・日本語）、海外はOSM
     const isJapan = lat >= 20 && lat <= 46 && lng >= 122 && lng <= 154;
     const credit = isJapan ? '地理院地図' : '© OpenStreetMap';
 
@@ -1350,7 +1396,7 @@
     btn.disabled = false;
   }
 
-  // 投稿送信
+  // 新規投稿・編集更新の送信
   async function submitPost() {
     const raw = document.getElementById('inUrl').value.trim();
     const { url, extractedTitle } = parseSharedInput(raw);
@@ -1359,15 +1405,17 @@
       return;
     }
 
+    const isEdit = Boolean(editingItemId);
     const title = document.getElementById('inTitle').value.trim() || extractedTitle || url;
     const finalImage = uploadedImageDataUrl || document.getElementById('inImage').value.trim();
 
     const btn = document.getElementById('submitBtn');
     btn.disabled = true;
-    btn.textContent = '投稿中...';
+    btn.textContent = isEdit ? '更新中...' : '投稿中...';
 
     const payload = {
-      action: 'add',
+      action: isEdit ? 'update' : 'add',
+      id: isEdit ? editingItemId : undefined,
       url,
       category: document.getElementById('inCategory').value,
       status: document.getElementById('inStatus').value,
@@ -1385,16 +1433,30 @@
       });
       const data = await res.json();
       if (data.ok) {
-        closePostModal();
-        await loadItems();
+        if (isEdit) {
+          const target = allItems.find(x => String(x.id) === String(editingItemId));
+          if (target) {
+            target.url = payload.url;
+            target.category = payload.category;
+            target.status = payload.status;
+            target.title = payload.title;
+            target.image = payload.image;
+            target.comment = payload.comment;
+          }
+          closePostModal();
+          render();
+        } else {
+          closePostModal();
+          await loadItems();
+        }
       } else {
-        alert('投稿に失敗しました: ' + data.error);
+        alert((isEdit ? '更新' : '投稿') + 'に失敗しました: ' + data.error);
       }
     } catch (_) {
       alert('通信エラーが発生しました');
     } finally {
       btn.disabled = false;
-      btn.textContent = '投稿する';
+      btn.textContent = editingItemId ? '更新する' : '投稿する';
     }
   }
 
@@ -1555,7 +1617,7 @@
       const replyActive = isRepliesOpen ? ' active' : '';
 
       const dateStr = formatDate(item.createdAt);
-      const canDelete = item.author === currentUser;
+      const isOwner = item.author === currentUser;
 
       const replySectionHtml = isRepliesOpen ? `
         <div class="reply-box">
@@ -1612,7 +1674,12 @@
                 💬 ${replies.length || ''}
               </button>
             </div>
-            ${canDelete ? `<button class="del-btn" onclick="deleteItem('${item.id}')">削除</button>` : ''}
+            ${isOwner ? `
+              <div class="owner-actions">
+                <button class="edit-btn" onclick="openEditModal('${item.id}')">編集</button>
+                <button class="del-btn" onclick="deleteItem('${item.id}')">削除</button>
+              </div>
+            ` : ''}
           </div>
           ${replySectionHtml}
         </article>
