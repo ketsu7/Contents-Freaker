@@ -171,13 +171,13 @@
       background: #222;
       overflow: hidden;
     }
-    .thumb-wrap img {
+    .thumb-wrap > img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
     }
-    .thumb-wrap.contain img {
+    .thumb-wrap.contain > img {
       object-fit: contain;
       background: #f0f0ec;
       padding: 8px;
@@ -195,10 +195,60 @@
       gap: 6px;
       letter-spacing: 0.05em;
     }
+
+    /* Map Thumbnail */
+    .map-thumb {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #e6ecea;
+      user-select: none;
+    }
+    .map-tiles {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 768px;
+      height: 768px;
+      pointer-events: none;
+    }
+    .map-tiles img {
+      position: absolute;
+      width: 256px;
+      height: 256px;
+      display: block;
+      max-width: none;
+      max-height: none;
+      object-fit: fill;
+    }
+    .map-pin {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -100%);
+      width: 28px;
+      height: 36px;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.38));
+      pointer-events: none;
+    }
+    .map-credit {
+      position: absolute;
+      right: 6px;
+      bottom: 4px;
+      background: rgba(255, 255, 255, 0.78);
+      color: #444;
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
     .badge-cat {
       position: absolute;
       top: 10px;
       left: 10px;
+      z-index: 2;
       background: rgba(20, 20, 22, 0.8);
       color: #fff;
       font-size: 11px;
@@ -211,6 +261,7 @@
       position: absolute;
       top: 10px;
       right: 10px;
+      z-index: 2;
       font-size: 11px;
       font-weight: 700;
       padding: 3px 9px;
@@ -466,10 +517,15 @@
       overflow: hidden;
       display: none;
       background: #f0f0ec;
+      aspect-ratio: 16 / 9;
     }
-    .preview-box img {
+    .preview-content {
       width: 100%;
-      max-height: 180px;
+      height: 100%;
+    }
+    .preview-content > img {
+      width: 100%;
+      height: 100%;
       object-fit: contain;
       display: block;
     }
@@ -477,6 +533,7 @@
       position: absolute;
       top: 6px;
       right: 6px;
+      z-index: 5;
       border: none;
       background: rgba(0, 0, 0, 0.72);
       color: #fff;
@@ -485,6 +542,32 @@
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
+    }
+    .map-zoom-controls {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      z-index: 5;
+      display: none;
+      gap: 4px;
+      align-items: center;
+    }
+    .map-zoom-controls button {
+      border: 1px solid rgba(0,0,0,0.18);
+      background: rgba(255,255,255,0.92);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 3px 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .map-zoom-label {
+      background: rgba(20, 20, 22, 0.72);
+      color: #fff;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 6px;
     }
     .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
     .modal-actions {
@@ -606,7 +689,7 @@
 
     <div class="field">
       <label>サムネ画像（自動取得できない場合はスクショ選択 or 画像ペースト）</label>
-      <input type="url" id="inImage" placeholder="画像URL（空のままでもOK）" oninput="onManualImageUrlInput()" />
+      <input type="text" id="inImage" placeholder="画像URL または map://緯度,経度（空でもOK）" oninput="onManualImageUrlInput()" />
       <div class="img-tools">
         <label class="btn-sub" for="inFile">📷 スクショ・写真を選ぶ</label>
         <input type="file" id="inFile" accept="image/*" style="display:none;" onchange="handleImageFile(this.files[0])" />
@@ -614,7 +697,12 @@
       </div>
       <div class="hint" id="imgHint">※モーダル表示中に画像をそのままペーストしても反映されます</div>
       <div class="preview-box" id="previewBox">
-        <img id="previewImg" alt="" />
+        <div class="preview-content" id="previewContent"></div>
+        <div class="map-zoom-controls" id="mapZoomControls">
+          <button type="button" onclick="adjustPreviewMapZoom(-1)">－</button>
+          <button type="button" onclick="adjustPreviewMapZoom(1)">＋</button>
+          <span class="map-zoom-label" id="mapZoomLabel">Zoom 16</span>
+        </div>
         <button type="button" class="preview-clear" onclick="clearSelectedImage()">✕ クリア</button>
       </div>
     </div>
@@ -873,19 +961,110 @@
     localStorage.setItem('cf_ml_usage', JSON.stringify({ date: getTodayKey(), count }));
   }
 
+  // ==========================================
+  // マップサムネイル（map://lat,lng,zoom）描画
+  // ==========================================
+  function parseMapUri(src) {
+    const m = String(src || '').trim().match(/^map:\/\/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,(\d+))?$/i);
+    if (!m) return null;
+    const lat = parseFloat(m[1]);
+    const lng = parseFloat(m[2]);
+    const zoom = Math.min(18, Math.max(12, parseInt(m[3] || '16', 10)));
+    if (isNaN(lat) || isNaN(lng) || lat < -85 || lat > 85 || lng < -180 || lng > 180) return null;
+    return { lat, lng, zoom };
+  }
+
+  function renderMapThumbHtml(mapUri) {
+    const parsed = parseMapUri(mapUri);
+    if (!parsed) return '';
+    const { lat, lng, zoom } = parsed;
+
+    const n = Math.pow(2, zoom);
+    const xFloat = ((lng + 180) / 360) * n;
+    const latRad = (lat * Math.PI) / 180;
+    const yFloat = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+
+    const tx = Math.floor(xFloat);
+    const ty = Math.floor(yFloat);
+    const dx = (xFloat - tx) * 256;
+    const dy = (yFloat - ty) * 256;
+
+    // 日本国内は国土地理院（淡色地図・日本語）、海外はOSM
+    const isJapan = lat >= 20 && lat <= 46 && lng >= 122 && lng <= 154;
+    const credit = isJapan ? '地理院地図' : '© OpenStreetMap';
+
+    let tilesHtml = '';
+    for (let oy = -1; oy <= 1; oy++) {
+      for (let ox = -1; ox <= 1; ox++) {
+        const x = ((tx + ox) % n + n) % n;
+        const y = ty + oy;
+        if (y < 0 || y >= n) continue;
+        const tileUrl = isJapan
+          ? `https://cyberjapandata.gsi.go.jp/xyz/pale/${zoom}/${x}/${y}.png`
+          : `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`;
+        tilesHtml += `<img src="${tileUrl}" alt="" loading="lazy" style="left:${(ox + 1) * 256}px;top:${(oy + 1) * 256}px;" />`;
+      }
+    }
+
+    const shiftX = -(256 + dx);
+    const shiftY = -(256 + dy);
+
+    const pinSvg = `
+      <svg class="map-pin" viewBox="0 0 28 36" xmlns="http://www.w3.org/2000/svg">
+        <path d="M14 0C6.27 0 0 6.27 0 14c0 9.6 14 22 14 22s14-12.4 14-22C28 6.27 21.73 0 14 0z" fill="#d93025" stroke="#ffffff" stroke-width="2"/>
+        <circle cx="14" cy="14" r="5" fill="#ffffff"/>
+      </svg>
+    `;
+
+    return `
+      <div class="map-thumb">
+        <div class="map-tiles" style="transform:translate(${shiftX.toFixed(1)}px, ${shiftY.toFixed(1)}px);">
+          ${tilesHtml}
+        </div>
+        ${pinSvg}
+        <span class="map-credit">${credit}</span>
+      </div>
+    `;
+  }
+
+  function adjustPreviewMapZoom(delta) {
+    const val = document.getElementById('inImage').value.trim();
+    const parsed = parseMapUri(val);
+    if (!parsed) return;
+    const nextZoom = Math.min(18, Math.max(12, parsed.zoom + delta));
+    const nextUri = `map://${parsed.lat},${parsed.lng},${nextZoom}`;
+    document.getElementById('inImage').value = nextUri;
+    showPreview(nextUri);
+  }
+
   // 画像プレビュー管理
   function isValidImageSrc(src) {
-    return /^https?:\/\//i.test(src) || /^data:image\/(jpeg|png|webp|gif);base64,/i.test(src);
+    return (
+      /^https?:\/\//i.test(src) ||
+      /^data:image\/(jpeg|png|webp|gif);base64,/i.test(src) ||
+      parseMapUri(src) !== null
+    );
   }
 
   function showPreview(src) {
     const box = document.getElementById('previewBox');
-    const img = document.getElementById('previewImg');
-    if (src && isValidImageSrc(src)) {
-      img.src = src;
+    const content = document.getElementById('previewContent');
+    const zoomCtrl = document.getElementById('mapZoomControls');
+    const zoomLabel = document.getElementById('mapZoomLabel');
+
+    const mapInfo = parseMapUri(src);
+    if (mapInfo) {
+      content.innerHTML = renderMapThumbHtml(src);
+      zoomCtrl.style.display = 'flex';
+      zoomLabel.textContent = 'Zoom ' + mapInfo.zoom;
+      box.style.display = 'block';
+    } else if (src && isValidImageSrc(src)) {
+      content.innerHTML = `<img src="${escapeHtml(src)}" alt="" />`;
+      zoomCtrl.style.display = 'none';
       box.style.display = 'block';
     } else {
-      img.removeAttribute('src');
+      content.innerHTML = '';
+      zoomCtrl.style.display = 'none';
       box.style.display = 'none';
     }
   }
@@ -982,7 +1161,6 @@
     });
   }
 
-  // Amazon・Googleマップ等の共有テキストからURLとタイトルを分解
   function parseSharedInput(raw) {
     const match = raw.match(/https?:\/\/[^\s\u3000]+/i);
     if (!match) return { url: raw.trim(), extractedTitle: '' };
@@ -1020,6 +1198,11 @@
       t.includes('captcha') ||
       t === 'just a moment...'
     );
+  }
+
+  function isJunkImage(imgUrl) {
+    const u = String(imgUrl || '').toLowerCase();
+    return u.includes('/maps/api/staticmap') || u.includes('maps_logo');
   }
 
   function detectCategoryLocal(url) {
@@ -1107,7 +1290,9 @@
         const d = data.data;
         if (d.category) document.getElementById('inCategory').value = d.category;
         if (d.title && !isJunkTitle(d.title)) gotTitle = d.title;
-        if (d.image && /^https?:\/\//i.test(d.image)) gotImage = d.image;
+        if (d.image && isValidImageSrc(d.image) && !isJunkImage(d.image)) {
+          gotImage = d.image;
+        }
       }
     } catch (_) {}
 
@@ -1135,7 +1320,7 @@
                   .replace(/\s*[-–—|·]\s*Google\s*(マップ|Maps).*$/i, '')
                   .trim();
               }
-              if (!gotImage && md.image && md.image.url && /^https?:\/\//i.test(md.image.url)) {
+              if (!gotImage && md.image && md.image.url && /^https?:\/\//i.test(md.image.url) && !isJunkImage(md.image.url)) {
                 gotImage = md.image.url;
               }
             }
@@ -1151,7 +1336,9 @@
     }
 
     if (gotImage) {
-      status.textContent = 'タイトル・サムネを取得しました';
+      status.textContent = parseMapUri(gotImage)
+        ? 'スポットの位置から地図サムネを生成しました（＋/－で縮尺調整できます）'
+        : 'タイトル・サムネを取得しました';
     } else if (hitLimit) {
       status.textContent = '本日の自動補完上限に達しました。タイトル手入力・スクショ選択で投稿できます。';
     } else if (gotTitle || extractedTitle) {
@@ -1347,11 +1534,16 @@
       const safeUrl = /^https?:\/\//i.test(item.url) ? item.url : '#';
       const isBookOrShop = item.category === '本' || item.category === '買い物';
       const fallbackBg = CAT_COLORS[item.category] || '#3f3f46';
-      const hasImg = item.image && isValidImageSrc(item.image);
-      const thumbHtml = hasImg
-        ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
-           <div class="thumb-fallback" style="display:none;background:${fallbackBg};">${escapeHtml(item.category)}</div>`
-        : `<div class="thumb-fallback" style="background:${fallbackBg};">${escapeHtml(item.category)}</div>`;
+
+      let thumbHtml = '';
+      if (parseMapUri(item.image)) {
+        thumbHtml = renderMapThumbHtml(item.image);
+      } else if (item.image && isValidImageSrc(item.image)) {
+        thumbHtml = `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+           <div class="thumb-fallback" style="display:none;background:${fallbackBg};">${escapeHtml(item.category)}</div>`;
+      } else {
+        thumbHtml = `<div class="thumb-fallback" style="background:${fallbackBg};">${escapeHtml(item.category)}</div>`;
+      }
 
       const seenList = (item.reactions && item.reactions.seen) || [];
       const wantList = (item.reactions && item.reactions.want) || [];
