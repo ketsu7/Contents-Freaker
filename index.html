@@ -163,19 +163,6 @@
       color: var(--text);
     }
     .sub-filters input { flex: 1 1 150px; min-width: 120px; }
-    .gacha-btn {
-      flex: 0 0 auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 7px 12px;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .gacha-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
 
     /* スポット一括地図バー */
     .spot-map-bar {
@@ -790,22 +777,6 @@
       gap: 8px;
       margin-bottom: 12px;
     }
-
-    /* ガチャモーダル内のカード */
-    .gacha-card {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      background: var(--bg);
-    }
-    .gacha-body {
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .gacha-title { font-size: 15px; font-weight: 700; }
-    .gacha-meta { font-size: 12px; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -837,7 +808,6 @@
       <option value="replies">💬 コメント順</option>
     </select>
     <input type="search" id="filterKeyword" placeholder="タイトル・一言・返信で検索..." oninput="render()" />
-    <button type="button" class="gacha-btn" onclick="openGachaModal()">🎲 ガチャ</button>
   </div>
   <div class="spot-map-bar" id="spotMapBar">
     <button type="button" class="spot-map-btn" id="spotMapBtn" onclick="openAllSpotsMap()">🗺️ スポットを1枚の地図でまとめて見る</button>
@@ -945,21 +915,6 @@
   </div>
 </div>
 
-<!-- ランダムガチャモーダル -->
-<div class="modal-backdrop" id="gachaModal">
-  <div class="modal">
-    <div class="modal-head">
-      <h2>🎲 今日のピックアップ</h2>
-      <button type="button" class="close-x" onclick="closeGachaModal()">✕</button>
-    </div>
-    <div id="gachaResult"></div>
-    <div class="modal-actions">
-      <button type="button" class="btn-cancel" onclick="rollGacha()">もう1回引く</button>
-      <a class="btn-submit" id="gachaOpenLink" href="#" target="_blank" rel="noopener noreferrer">開く</a>
-    </div>
-  </div>
-</div>
-
 <!-- スポット一括地図モーダル -->
 <div class="modal-backdrop" id="spotsMapModal">
   <div class="modal map-modal">
@@ -1015,7 +970,6 @@
   let pendingShareData = null;
   let deferredPrompt = null;
   let leafletMap = null;
-  let lastGachaId = null;
   const openReplyIds = new Set();
 
   // ==========================================
@@ -1120,7 +1074,6 @@
       title: sTitle || parsed.extractedTitle || ''
     };
 
-    // URLバーのクエリを綺麗にして再読み込み時の二重発火を防止
     if (window.history && window.history.replaceState) {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
@@ -1255,7 +1208,6 @@
     });
   }
 
-  // 投稿者フィルターを CONFIG.MEMBERS + 実際の投稿者 で自動同期
   function syncAuthorFilter() {
     const fAuthor = document.getElementById('filterAuthor');
     const prevVal = fAuthor.value;
@@ -1412,7 +1364,6 @@
 
   function jumpToCard(id) {
     closePostModal();
-    // 絞り込みで見つからない状態を防ぐためリセット
     selectedCat = 'すべて';
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.textContent === 'すべて'));
     document.getElementById('filterStatus').value = '';
@@ -1595,64 +1546,6 @@
 
   function closeAllSpotsMap() {
     document.getElementById('spotsMapModal').classList.remove('open');
-  }
-
-  // ==========================================
-  // ランダム1件ガチャ（🎲）
-  // ==========================================
-  function openGachaModal() {
-    const candidates = getFilteredItems();
-    if (candidates.length === 0) {
-      alert('対象となる投稿がありません');
-      return;
-    }
-    rollGacha();
-    document.getElementById('gachaModal').classList.add('open');
-  }
-
-  function rollGacha() {
-    const candidates = getFilteredItems();
-    if (candidates.length === 0) return;
-
-    let pool = candidates;
-    if (candidates.length > 1 && lastGachaId) {
-      pool = candidates.filter(x => x.id !== lastGachaId);
-    }
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    lastGachaId = pick.id;
-
-    const safeUrl = /^https?:\/\//i.test(pick.url) ? pick.url : '#';
-    const isBookOrShop = pick.category === '本' || pick.category === '買い物';
-    const fallbackBg = CAT_COLORS[pick.category] || '#3f3f46';
-
-    let thumbHtml = '';
-    if (parseMapUri(pick.image)) {
-      thumbHtml = renderMapThumbHtml(pick.image);
-    } else if (pick.image && isValidImageSrc(pick.image)) {
-      thumbHtml = `<img src="${escapeHtml(pick.image)}" alt="" />`;
-    } else {
-      thumbHtml = `<div class="thumb-fallback" style="background:${fallbackBg};">${escapeHtml(pick.category)}</div>`;
-    }
-
-    document.getElementById('gachaResult').innerHTML = `
-      <div class="gacha-card">
-        <div class="thumb-wrap ${isBookOrShop ? 'contain' : ''}">
-          ${thumbHtml}
-          <span class="badge-cat">${escapeHtml(pick.category)}</span>
-          <span class="badge-status st-${escapeHtml(pick.status)}">${escapeHtml(pick.status)}</span>
-        </div>
-        <div class="gacha-body">
-          <div class="gacha-title">${escapeHtml(pick.title)}</div>
-          ${pick.comment ? `<div class="card-comment">${escapeHtml(pick.comment)}</div>` : ''}
-          <div class="gacha-meta">👤 ${escapeHtml(pick.author)} ／ ${formatDate(pick.createdAt)}</div>
-        </div>
-      </div>
-    `;
-    document.getElementById('gachaOpenLink').href = safeUrl;
-  }
-
-  function closeGachaModal() {
-    document.getElementById('gachaModal').classList.remove('open');
   }
 
   // 画像プレビュー管理
@@ -1860,7 +1753,6 @@
         allItems = data.items || [];
         syncAuthorFilter();
         render();
-        // 次回アクセス時のNEW判定用に現在時刻を保存（今回の表示中は lastVisitIso を保持）
         localStorage.setItem('cf_last_visit', new Date().toISOString());
       } else {
         empty.style.display = 'block';
@@ -2154,14 +2046,13 @@
         ((a.replies && a.replies.length) || 0)
       );
     }
-    return filtered; // デフォルト: 新着順
+    return filtered;
   }
 
   // 一覧描画
   function render() {
     const filtered = getFilteredItems();
 
-    // スポットタブ選択時に「1枚の地図でまとめて見る」バーを表示
     const spotBar = document.getElementById('spotMapBar');
     const mappableCount = getMappableSpots(filtered).length;
     if (selectedCat === 'スポット' && mappableCount > 0) {
