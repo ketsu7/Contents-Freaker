@@ -185,6 +185,12 @@
       justify-content: center;
       gap: 6px;
     }
+    .spot-map-btn.empty {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px dashed var(--border);
+      font-weight: 600;
+    }
 
     /* Grid & Cards */
     main {
@@ -810,7 +816,7 @@
     <input type="search" id="filterKeyword" placeholder="タイトル・一言・返信で検索..." oninput="render()" />
   </div>
   <div class="spot-map-bar" id="spotMapBar">
-    <button type="button" class="spot-map-btn" id="spotMapBtn" onclick="openAllSpotsMap()">🗺️ スポットを1枚の地図でまとめて見る</button>
+    <button type="button" class="spot-map-btn" id="spotMapBtn" onclick="openAllSpotsMap()">🗺️ スポットを1枚の地図で見る</button>
   </div>
 </section>
 
@@ -838,7 +844,7 @@
 
     <div class="field">
       <label>カテゴリ</label>
-      <select id="inCategory"></select>
+      <select id="inCategory" onchange="updateLocationFieldVisibility()"></select>
     </div>
 
     <div class="field">
@@ -849,6 +855,15 @@
     <div class="field">
       <label>タイトル</label>
       <input type="text" id="inTitle" placeholder="自動取得されない場合は手入力" />
+    </div>
+
+    <div class="field" id="locationField" style="display:none;">
+      <label>📍 一括地図用の座標（自動取得／写真サムネと両立できます）</label>
+      <div class="url-row">
+        <input type="text" id="inLocation" placeholder="例: 35.4459,139.6496（自動入力）" oninput="updateUseMapThumbBtn()" />
+        <button type="button" id="useMapThumbBtn" onclick="applyLocationToThumb()" style="display:none;">地図サムネ化</button>
+      </div>
+      <div class="hint" id="locHint">※写真サムネのままでも、ここに座標が入っていれば一括マップにピンが表示されます</div>
     </div>
 
     <div class="field">
@@ -923,7 +938,7 @@
       <button type="button" class="close-x" onclick="closeAllSpotsMap()">✕</button>
     </div>
     <div id="allSpotsMap"></div>
-    <div class="hint" id="spotsMapHint" style="margin-top:8px;">ピンをタップすると詳細とGoogleマップリンクが開きます</div>
+    <div class="hint" id="spotsMapHint" style="margin-top:8px;">ピンをタップすると写真・メモ・Googleマップリンクが開きます</div>
   </div>
 </div>
 
@@ -973,7 +988,7 @@
   const openReplyIds = new Set();
 
   // ==========================================
-  // 共通APIヘルパー（合言葉の自動付与・認証要求ハンドリング）
+  // 共通APIヘルパー
   // ==========================================
   async function apiGet(params) {
     const baseUrl = CONFIG.GAS_URL.trim();
@@ -1070,6 +1085,7 @@
     const combined = [sTitle, sText, sUrl].filter(Boolean).join('\n');
     const parsed = parseSharedInput(combined);
     pendingShareData = {
+      raw: combined,
       url: parsed.url || sUrl || sText,
       title: sTitle || parsed.extractedTitle || ''
     };
@@ -1085,11 +1101,12 @@
     pendingShareData = null;
 
     openPostModal();
-    if (data.url) document.getElementById('inUrl').value = data.url;
+    if (data.raw) document.getElementById('inUrl').value = data.raw;
+    else if (data.url) document.getElementById('inUrl').value = data.url;
     if (data.title && !isJunkTitle(data.title)) {
       document.getElementById('inTitle').value = data.title;
     }
-    if (/^https?:\/\//i.test(data.url)) {
+    if (/https?:\/\//i.test(document.getElementById('inUrl').value)) {
       checkDuplicateFromInput();
       fetchPreview();
     }
@@ -1247,6 +1264,30 @@
     document.getElementById('userModal').classList.add('open');
   }
 
+  function updateLocationFieldVisibility() {
+    const cat = document.getElementById('inCategory').value;
+    const locVal = document.getElementById('inLocation').value.trim();
+    const field = document.getElementById('locationField');
+    field.style.display = (cat === 'スポット' || locVal) ? 'block' : 'none';
+    updateUseMapThumbBtn();
+  }
+
+  function updateUseMapThumbBtn() {
+    const coord = parseLatLng(document.getElementById('inLocation').value);
+    const btn = document.getElementById('useMapThumbBtn');
+    btn.style.display = coord ? 'inline-block' : 'none';
+  }
+
+  function applyLocationToThumb() {
+    const coord = parseLatLng(document.getElementById('inLocation').value);
+    if (!coord) return;
+    uploadedImageDataUrl = '';
+    document.getElementById('inFile').value = '';
+    const mapUri = `map://${coord.lat},${coord.lng},16`;
+    document.getElementById('inImage').value = mapUri;
+    showPreview(mapUri);
+  }
+
   // 新規投稿モーダル
   function openPostModal() {
     if (!currentUser) { openUserModal(); return; }
@@ -1257,10 +1298,12 @@
     document.getElementById('inCategory').value = CONFIG.CATEGORIES[0];
     document.getElementById('inStatus').value = CONFIG.STATUSES[0];
     document.getElementById('inTitle').value = '';
+    document.getElementById('inLocation').value = '';
     document.getElementById('inComment').value = '';
     document.getElementById('fetchStatus').textContent = '';
     hideDupWarn();
     clearSelectedImage();
+    updateLocationFieldVisibility();
     document.getElementById('postModal').classList.add('open');
   }
 
@@ -1282,6 +1325,9 @@
     document.getElementById('fetchStatus').textContent = '';
     hideDupWarn();
 
+    const coord = getItemCoord(item);
+    document.getElementById('inLocation').value = coord ? `${coord.lat},${coord.lng}` : '';
+
     clearSelectedImage();
     if (item.image) {
       if (/^data:image\//i.test(item.image)) {
@@ -1294,6 +1340,7 @@
       }
     }
 
+    updateLocationFieldVisibility();
     document.getElementById('postModal').classList.add('open');
   }
 
@@ -1402,8 +1449,17 @@
   }
 
   // ==========================================
-  // マップサムネイル（map://lat,lng,zoom）描画
+  // 座標パース & マップサムネイル描画
   // ==========================================
+  function parseLatLng(str) {
+    const m = String(str || '').trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    if (!m) return null;
+    const lat = parseFloat(m[1]);
+    const lng = parseFloat(m[2]);
+    if (isNaN(lat) || isNaN(lng) || lat < -85 || lat > 85 || lng < -180 || lng > 180) return null;
+    return { lat, lng };
+  }
+
   function parseMapUri(src) {
     const m = String(src || '').trim().match(/^map:\/\/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,(\d+))?$/i);
     if (!m) return null;
@@ -1412,6 +1468,16 @@
     const zoom = Math.min(18, Math.max(12, parseInt(m[3] || '16', 10)));
     if (isNaN(lat) || isNaN(lng) || lat < -85 || lat > 85 || lng < -180 || lng > 180) return null;
     return { lat, lng, zoom };
+  }
+
+  // location列（優先）または map:// サムネ（後方互換）から座標を取得
+  function getItemCoord(item) {
+    if (!item) return null;
+    const fromLoc = parseLatLng(item.location);
+    if (fromLoc) return fromLoc;
+    const fromImg = parseMapUri(item.image);
+    if (fromImg) return { lat: fromImg.lat, lng: fromImg.lng };
+    return null;
   }
 
   function renderMapThumbHtml(mapUri) {
@@ -1481,14 +1547,14 @@
   // ==========================================
   function getMappableSpots(items) {
     return items
-      .map(item => ({ item, coord: parseMapUri(item.image) }))
+      .map(item => ({ item, coord: getItemCoord(item) }))
       .filter(x => x.coord !== null);
   }
 
   function openAllSpotsMap() {
     const spots = getMappableSpots(getFilteredItems());
     if (spots.length === 0) {
-      alert('地図座標を持つスポット投稿がまだありません（Googleマップのリンクで投稿するとピンが表示されます）。');
+      alert('地図座標が登録されているスポットがまだありません。\n既存スポットの「編集 → 取得 → 更新する」を押すと座標が自動補完されます。');
       return;
     }
 
@@ -1523,12 +1589,17 @@
       const bounds = [];
       spots.forEach(({ item, coord }) => {
         const safeUrl = /^https?:\/\//i.test(item.url) ? item.url : '#';
+        const hasPhoto = item.image && !parseMapUri(item.image) && isValidImageSrc(item.image);
+        const photoHtml = hasPhoto
+          ? `<img src="${escapeHtml(item.image)}" alt="" style="width:100%;height:92px;object-fit:cover;border-radius:7px;margin-bottom:6px;display:block;" />`
+          : '';
         const popupHtml = `
-          <div style="font-size:13px;line-height:1.45;min-width:160px;">
+          <div style="font-size:13px;line-height:1.45;width:190px;">
+            ${photoHtml}
             <div style="font-weight:700;margin-bottom:3px;">${escapeHtml(item.title)}</div>
             <div style="font-size:11px;color:#666;margin-bottom:4px;">👤 ${escapeHtml(item.author)} ／ ${escapeHtml(item.status)}</div>
             ${item.comment ? `<div style="background:#f4f4f2;padding:5px 7px;border-radius:6px;font-size:12px;margin-bottom:6px;">${escapeHtml(item.comment)}</div>` : ''}
-            <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:#0f766e;text-decoration:none;">Googleマップで開く →</a>
+            <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:#0f766e;text-decoration:none;">マップで開く →</a>
           </div>
         `;
         L.marker([coord.lat, coord.lng]).addTo(leafletMap).bindPopup(popupHtml);
@@ -1583,7 +1654,13 @@
   function onManualImageUrlInput() {
     uploadedImageDataUrl = '';
     document.getElementById('inFile').value = '';
-    showPreview(document.getElementById('inImage').value.trim());
+    const val = document.getElementById('inImage').value.trim();
+    const mapInfo = parseMapUri(val);
+    if (mapInfo && !document.getElementById('inLocation').value.trim()) {
+      document.getElementById('inLocation').value = `${mapInfo.lat},${mapInfo.lng}`;
+      updateLocationFieldVisibility();
+    }
+    showPreview(val);
     document.getElementById('imgHint').textContent = '※モーダル表示中に画像をそのままペーストしても反映されます';
   }
 
@@ -1674,7 +1751,7 @@
 
   function parseSharedInput(raw) {
     const match = raw.match(/https?:\/\/[^\s\u3000]+/i);
-    if (!match) return { url: raw.trim(), extractedTitle: '' };
+    if (!match) return { url: raw.trim(), extractedTitle: '', extractedHint: '' };
 
     const url = match[0].replace(/[)\]」』>、。]+$/, '');
     const withoutUrl = raw.replace(match[0], '\n');
@@ -1690,7 +1767,8 @@
       .replace(/^["'「『]|["'」』]$/g, '')
       .trim();
 
-    return { url, extractedTitle: extracted };
+    const extractedHint = lines.join(' ').trim();
+    return { url, extractedTitle: extracted, extractedHint };
   }
 
   function isJunkTitle(title) {
@@ -1775,7 +1853,7 @@
   // URL情報取得
   async function fetchPreview() {
     const raw = document.getElementById('inUrl').value.trim();
-    const { url, extractedTitle } = parseSharedInput(raw);
+    const { url, extractedTitle, extractedHint } = parseSharedInput(raw);
     if (!/^https?:\/\//i.test(url)) return;
 
     document.getElementById('inUrl').value = url;
@@ -1783,7 +1861,11 @@
     if (extractedTitle && !document.getElementById('inTitle').value.trim()) {
       document.getElementById('inTitle').value = extractedTitle;
     }
+    updateLocationFieldVisibility();
     checkDuplicateFromInput();
+
+    // 住所・店名ヒントをGASへ渡す（編集時や共有テキストから座標補完するため）
+    const hintForApi = extractedHint || document.getElementById('inTitle').value.trim();
 
     const status = document.getElementById('fetchStatus');
     const btn = document.getElementById('fetchBtn');
@@ -1792,15 +1874,24 @@
 
     let gotTitle = '';
     let gotImage = '';
+    let gotLocation = '';
 
     try {
-      const data = await apiGet({ action: 'preview', url });
+      const params = { action: 'preview', url };
+      if (hintForApi) params.hint = hintForApi;
+      const data = await apiGet(params);
       if (data.ok && data.data) {
         const d = data.data;
         if (d.category) document.getElementById('inCategory').value = d.category;
         if (d.title && !isJunkTitle(d.title)) gotTitle = d.title;
         if (d.image && isValidImageSrc(d.image) && !isJunkImage(d.image)) {
           gotImage = d.image;
+        }
+        if (d.location && parseLatLng(d.location)) {
+          gotLocation = d.location;
+        } else if (parseMapUri(gotImage)) {
+          const p = parseMapUri(gotImage);
+          gotLocation = `${p.lat},${p.lng}`;
         }
       }
     } catch (_) {}
@@ -1839,15 +1930,19 @@
     }
 
     if (gotTitle) document.getElementById('inTitle').value = gotTitle;
+    if (gotLocation) document.getElementById('inLocation').value = gotLocation;
     if (gotImage && !uploadedImageDataUrl) {
       document.getElementById('inImage').value = gotImage;
       showPreview(gotImage);
     }
+    updateLocationFieldVisibility();
 
-    if (gotImage) {
+    if (gotImage && gotLocation) {
       status.textContent = parseMapUri(gotImage)
-        ? 'スポットの位置から地図サムネを生成しました（＋/－で縮尺調整できます）'
-        : 'タイトル・サムネを取得しました';
+        ? '地図サムネと一括マップ座標を取得しました（＋/－で縮尺調整できます）'
+        : 'お店の写真と一括マップ用の座標を取得しました';
+    } else if (gotImage) {
+      status.textContent = 'タイトル・サムネを取得しました';
     } else if (hitLimit) {
       status.textContent = '本日の自動補完上限に達しました。タイトル手入力・スクショ選択で投稿できます。';
     } else if (gotTitle || extractedTitle) {
@@ -1872,6 +1967,15 @@
     const title = document.getElementById('inTitle').value.trim() || extractedTitle || url;
     const finalImage = uploadedImageDataUrl || document.getElementById('inImage').value.trim();
 
+    let finalLocation = document.getElementById('inLocation').value.trim();
+    if (!finalLocation) {
+      const fromImg = parseMapUri(finalImage);
+      if (fromImg) finalLocation = `${fromImg.lat},${fromImg.lng}`;
+    } else {
+      const parsedLoc = parseLatLng(finalLocation);
+      finalLocation = parsedLoc ? `${parsedLoc.lat},${parsedLoc.lng}` : '';
+    }
+
     const btn = document.getElementById('submitBtn');
     btn.disabled = true;
     btn.textContent = isEdit ? '更新中...' : '投稿中...';
@@ -1884,6 +1988,7 @@
       status: document.getElementById('inStatus').value,
       title,
       image: finalImage,
+      location: finalLocation,
       author: currentUser,
       comment: document.getElementById('inComment').value.trim()
     };
@@ -1899,6 +2004,7 @@
             target.status = payload.status;
             target.title = payload.title;
             target.image = payload.image;
+            target.location = payload.location;
             target.comment = payload.comment;
           }
           closePostModal();
@@ -2053,11 +2159,19 @@
   function render() {
     const filtered = getFilteredItems();
 
+    // 「スポット」タブ選択時は一括地図ボタンを常時表示
     const spotBar = document.getElementById('spotMapBar');
+    const spotBtn = document.getElementById('spotMapBtn');
     const mappableCount = getMappableSpots(filtered).length;
-    if (selectedCat === 'スポット' && mappableCount > 0) {
-      document.getElementById('spotMapBtn').textContent = `🗺️ 絞り込み中のスポットを1枚の地図で見る（${mappableCount}件）`;
+    if (selectedCat === 'スポット') {
       spotBar.classList.add('visible');
+      if (mappableCount > 0) {
+        spotBtn.classList.remove('empty');
+        spotBtn.textContent = `🗺️ 絞り込み中のスポットを1枚の地図で見る（${mappableCount}件）`;
+      } else {
+        spotBtn.classList.add('empty');
+        spotBtn.textContent = '🗺️ 地図表示できるスポット 0件（編集→取得で座標を補完できます）';
+      }
     } else {
       spotBar.classList.remove('visible');
     }
