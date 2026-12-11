@@ -9,6 +9,7 @@
   <!-- PWA設定 -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#f3f6fb" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Freaker" />
@@ -73,6 +74,17 @@
       --brand-soft: #e0f2fe;
       --brand-border: #7dd3fc;
       --brand-shadow: rgba(0, 168, 225, 0.3);
+    }
+    body[data-cat="X"] {
+      --bg: #f1f2f4;
+      --header-bg: rgba(241, 242, 244, 0.88);
+      --glow-1: rgba(15, 20, 25, 0.08);
+      --glow-2: rgba(39, 39, 42, 0.06);
+      --brand-grad: linear-gradient(135deg, #0f1419 0%, #27272a 100%);
+      --brand-color: #0f1419;
+      --brand-soft: #e4e4e7;
+      --brand-border: #a1a1aa;
+      --brand-shadow: rgba(15, 20, 25, 0.28);
     }
     body[data-cat="本"] {
       --bg: #f7f5ee;
@@ -480,6 +492,19 @@
       --brand-color: #0284c7;
       --brand-soft: #e0f2fe;
       --brand-border: #7dd3fc;
+    }
+    .card[data-cat="X"] {
+      --card-bg: #fafafa;
+      --card-border: #d4d4d8;
+      --card-divider: #e4e4e7;
+      --card-memo-bg: #f4f4f5;
+      --card-memo-border: #e4e4e7;
+      --card-reply-bg: #f4f4f5;
+      --card-badge-bg: rgba(15, 20, 25, 0.92);
+      --brand-grad: linear-gradient(135deg, #0f1419 0%, #27272a 100%);
+      --brand-color: #0f1419;
+      --brand-soft: #e4e4e7;
+      --brand-border: #a1a1aa;
     }
     .card[data-cat="本"] {
       --card-bg: #fcfcf8;
@@ -910,7 +935,7 @@
       transform: scale(0.95);
     }
 
-    /* Modal (PC: 中央フェード&ズーム / スマホ: 下からスライドインするシート風) */
+    /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -1254,7 +1279,7 @@
     <h2 class="modal-title" id="postModalTitle">コンテンツを共有</h2>
 
     <div class="field">
-      <label>URL（Amazon・Googleマップの共有テキスト丸ごと貼付OK）</label>
+      <label>URL（Amazon・Googleマップ・Xの共有テキスト丸ごと貼付OK）</label>
       <div class="url-row">
         <input type="text" inputmode="url" id="inUrl" placeholder="https://... または共有テキスト" oninput="checkDuplicateFromInput()" />
         <button type="button" id="fetchBtn" onclick="fetchPreview()">取得</button>
@@ -1375,7 +1400,7 @@
   const CONFIG = {
     GAS_URL: 'https://script.google.com/macros/s/AKfycbzDw909DiK1hSfMlOZstQbOyCWCSRvh6GOer8OIxjdAFSlCaXTRI43z9Cvp9VdoL-dDmg/exec',
     MEMBERS: ['たくみ', 'のぶ', 'たいら', 'けんた', 'りゅう', 'あつや', 'まさひろ', 'じゅんり'],
-    CATEGORIES: ['YouTube', 'Netflix', 'Prime Video', '本', '買い物', 'スポット', 'その他'],
+    CATEGORIES: ['YouTube', 'Netflix', 'Prime Video', 'X', '本', '買い物', 'スポット', 'その他'],
     STATUSES: ['激推し', '見た・読んだ', '買った', '行った', '気になる・見たい', '視聴中'],
     MICROLINK_DAILY_LIMIT: 45
   };
@@ -1384,29 +1409,30 @@
     'YouTube': 'linear-gradient(135deg, #dc2626, #991b1b)',
     'Netflix': 'linear-gradient(135deg, #b91c1c, #7f1d1d)',
     'Prime Video': 'linear-gradient(135deg, #2563eb, #0284c7)',
+    'X': 'linear-gradient(135deg, #0f1419, #3f3f46)',
     '本': 'linear-gradient(135deg, #0d9488, #115e59)',
     '買い物': 'linear-gradient(135deg, #d97706, #b45309)',
     'スポット': 'linear-gradient(135deg, #0284c7, #06b6d4)',
     'その他': 'linear-gradient(135deg, #4f46e5, #0ea5e9)'
   };
 
-  // タブ切替時のステータスバー背景色（theme-color）
   const THEME_COLORS = {
     'すべて': '#f3f6fb',
     'YouTube': '#fdf3f3',
     'Netflix': '#f3eff0',
     'Prime Video': '#eef7fc',
+    'X': '#f1f2f4',
     '本': '#f7f5ee',
     '買い物': '#fdf7ee',
     'スポット': '#eef8f4',
     'その他': '#f4f5f7'
   };
 
-  // カテゴリごとのリアクション文言設定
   const REACT_LABELS = {
     'YouTube':     { seenIcon: '👀', seenText: '見た',   wantIcon: '🔥', wantText: '気になる' },
     'Netflix':     { seenIcon: '👀', seenText: '見た',   wantIcon: '🔥', wantText: '気になる' },
     'Prime Video': { seenIcon: '👀', seenText: '見た',   wantIcon: '🔥', wantText: '気になる' },
+    'X':           { seenIcon: '👀', seenText: '見た',   wantIcon: '🔥', wantText: '気になる' },
     '本':          { seenIcon: '📖', seenText: '読んだ', wantIcon: '🔥', wantText: '読みたい' },
     '買い物':      { seenIcon: '🛒', seenText: '買った', wantIcon: '🔥', wantText: '欲しい' },
     'スポット':    { seenIcon: '📍', seenText: '行った', wantIcon: '🔥', wantText: '行きたい' },
@@ -1471,7 +1497,7 @@
   }
 
   // ==========================================
-  // モーダル共通制御（背景タップ・Escキー・背面スクロール制御）
+  // モーダル共通制御
   // ==========================================
   function syncBodyScrollLock() {
     const anyOpen = document.querySelector('.modal-backdrop.open') !== null;
@@ -1800,7 +1826,6 @@
     showModal('userModal');
   }
 
-  // 新規投稿モーダル
   function openPostModal() {
     if (!currentUser) { openUserModal(); return; }
     editingItemId = null;
@@ -1817,7 +1842,6 @@
     showModal('postModal');
   }
 
-  // 編集モーダル
   function openEditModal(id) {
     if (!currentUser) { openUserModal(); return; }
     const item = allItems.find(x => String(x.id) === String(id));
@@ -1866,6 +1890,9 @@
     const yt = s.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/live\/)([A-Za-z0-9_-]{11})/i);
     if (yt) return 'yt:' + yt[1];
 
+    const xPost = s.match(/(?:x\.com|twitter\.com)\/[^/]+\/status\/(\d+)/i);
+    if (xPost) return 'x:' + xPost[1];
+
     if (/amazon\.|amzn\./i.test(s)) {
       const asin = s.match(/(?:\/dp\/|\/gp\/product\/|\/ASIN\/)([A-Z0-9]{10})/i);
       if (asin) return 'amz:' + asin[1].toUpperCase();
@@ -1873,7 +1900,7 @@
 
     try {
       const u = new URL(s);
-      const dropParams = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'si', 'fbclid', 'gclid', 'ref', 't'];
+      const dropParams = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'si', 'fbclid', 'gclid', 'ref', 't', 's'];
       dropParams.forEach(p => u.searchParams.delete(p));
       const host = u.hostname.replace(/^www\./i, '').toLowerCase();
       const path = u.pathname.replace(/\/+$/, '');
@@ -1958,7 +1985,7 @@
   }
 
   // ==========================================
-  // マップサムネイル描画（写真未取得時・既存データ互換用）
+  // マップサムネイル描画
   // ==========================================
   function parseLatLng(str) {
     const m = String(str || '').trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
@@ -2197,6 +2224,8 @@
       t === 'google マップ' ||
       t === 'google' ||
       t === 'マップ' ||
+      t === 'x' ||
+      t === 'twitter' ||
       t.includes('robot check') ||
       t.includes('sorry! something went wrong') ||
       t.includes('申し訳ありません') ||
@@ -2221,6 +2250,7 @@
     if (u.includes('youtube.com') || u.includes('youtu.be')) return 'YouTube';
     if (u.includes('netflix.com')) return 'Netflix';
     if (u.includes('primevideo.com') || (u.includes('amazon.') && u.includes('/gp/video'))) return 'Prime Video';
+    if (/(?:^|\/\/|\.)(?:x\.com|twitter\.com)\//i.test(u)) return 'X';
     if (
       u.includes('maps.app.goo.gl') ||
       u.includes('goo.gl/maps') ||
@@ -2272,7 +2302,7 @@
     }
   }
 
-  // URL情報取得（写真を最優先し、取れないときのみ地図サムネへフォールバック）
+  // URL情報取得
   async function fetchPreview() {
     const raw = document.getElementById('inUrl').value.trim();
     const { url, extractedTitle, extractedHint } = parseSharedInput(raw);
@@ -2351,7 +2381,7 @@
       }
     }
 
-    // 3. タイトル・サムネを反映（写真があれば最優先、なければ地図へフォールバック）
+    // 3. タイトル・サムネを反映
     if (gotTitle) document.getElementById('inTitle').value = gotTitle;
 
     let finalThumb = gotPhoto;
@@ -2531,7 +2561,7 @@
     } catch (_) {}
   }
 
-  // 絞り込み＋並び替え済みの配列を返す
+  // 絞り込み＋並び替え
   function getFilteredItems() {
     const fStatus = document.getElementById('filterStatus').value;
     const fAuthor = document.getElementById('filterAuthor').value;
