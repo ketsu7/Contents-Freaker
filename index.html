@@ -22,6 +22,9 @@
   <style>
     :root {
       --bg: #f3f6fb;
+      --header-bg: rgba(243, 246, 251, 0.86);
+      --glow-1: rgba(79, 70, 229, 0.06);
+      --glow-2: rgba(6, 182, 212, 0.07);
       --surface: #ffffff;
       --surface-soft: #f4f7fb;
       --text: #0f172a;
@@ -37,18 +40,98 @@
       --radius: 16px;
     }
 
+    /* カテゴリタブ別テーマ */
+    body[data-cat="YouTube"] {
+      --bg: #fdf3f3;
+      --header-bg: rgba(253, 243, 243, 0.88);
+      --glow-1: rgba(255, 0, 51, 0.08);
+      --glow-2: rgba(204, 0, 0, 0.05);
+      --brand-grad: linear-gradient(135deg, #ff0033 0%, #c8102e 100%);
+      --brand-color: #dc2626;
+      --brand-soft: #fef2f2;
+      --brand-border: #fecaca;
+      --brand-shadow: rgba(220, 38, 38, 0.28);
+    }
+    body[data-cat="Netflix"] {
+      --bg: #f3eff0;
+      --header-bg: rgba(243, 239, 240, 0.88);
+      --glow-1: rgba(229, 9, 20, 0.09);
+      --glow-2: rgba(24, 24, 27, 0.08);
+      --brand-grad: linear-gradient(135deg, #e50914 0%, #991b1b 65%, #18181b 100%);
+      --brand-color: #b91c1c;
+      --brand-soft: #fef2f2;
+      --brand-border: #fca5a5;
+      --brand-shadow: rgba(185, 28, 28, 0.3);
+    }
+    body[data-cat="Prime Video"] {
+      --bg: #eef7fc;
+      --header-bg: rgba(238, 247, 252, 0.88);
+      --glow-1: rgba(0, 168, 225, 0.11);
+      --glow-2: rgba(26, 152, 255, 0.08);
+      --brand-grad: linear-gradient(135deg, #0073e6 0%, #00a8e1 100%);
+      --brand-color: #0284c7;
+      --brand-soft: #e0f2fe;
+      --brand-border: #7dd3fc;
+      --brand-shadow: rgba(0, 168, 225, 0.3);
+    }
+    body[data-cat="本"] {
+      --bg: #f7f5ee;
+      --header-bg: rgba(247, 245, 238, 0.88);
+      --glow-1: rgba(46, 111, 64, 0.08);
+      --glow-2: rgba(161, 136, 95, 0.08);
+      --brand-grad: linear-gradient(135deg, #2e6f40 0%, #15803d 100%);
+      --brand-color: #166534;
+      --brand-soft: #ecfdf5;
+      --brand-border: #a7f3d0;
+      --brand-shadow: rgba(21, 128, 61, 0.25);
+    }
+    body[data-cat="買い物"] {
+      --bg: #fdf7ee;
+      --header-bg: rgba(253, 247, 238, 0.88);
+      --glow-1: rgba(245, 158, 11, 0.1);
+      --glow-2: rgba(217, 119, 6, 0.06);
+      --brand-grad: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      --brand-color: #b45309;
+      --brand-soft: #fffbeb;
+      --brand-border: #fde68a;
+      --brand-shadow: rgba(217, 119, 6, 0.28);
+    }
+    body[data-cat="スポット"] {
+      --bg: #eef8f4;
+      --header-bg: rgba(238, 248, 244, 0.88);
+      --glow-1: rgba(15, 157, 88, 0.09);
+      --glow-2: rgba(13, 148, 136, 0.08);
+      --brand-grad: linear-gradient(135deg, #0f9d58 0%, #0d9488 100%);
+      --brand-color: #0f766e;
+      --brand-soft: #f0fdfa;
+      --brand-border: #99f6e4;
+      --brand-shadow: rgba(15, 118, 110, 0.26);
+    }
+    body[data-cat="その他"] {
+      --bg: #f4f5f7;
+      --header-bg: rgba(244, 245, 247, 0.88);
+      --glow-1: rgba(71, 85, 105, 0.07);
+      --glow-2: rgba(100, 116, 139, 0.06);
+      --brand-grad: linear-gradient(135deg, #475569 0%, #1e293b 100%);
+      --brand-color: #334155;
+      --brand-soft: #f1f5f9;
+      --brand-border: #cbd5e1;
+      --brand-shadow: rgba(51, 65, 85, 0.25);
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
-      background:
-        radial-gradient(circle at 0% 0%, rgba(79, 70, 229, 0.06), transparent 38%),
-        radial-gradient(circle at 100% 0%, rgba(6, 182, 212, 0.07), transparent 36%),
-        var(--bg);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 0% 0%, var(--glow-1), transparent 38%),
+        radial-gradient(circle at 100% 0%, var(--glow-2), transparent 36%);
       color: var(--text);
       line-height: 1.5;
       padding-bottom: calc(92px + env(safe-area-inset-bottom));
       -webkit-tap-highlight-color: transparent;
       min-height: 100vh;
+      transition: background-color 0.25s ease;
     }
     body.modal-open {
       overflow: hidden;
@@ -56,8 +139,8 @@
 
     input:focus, select:focus, textarea:focus {
       outline: none;
-      border-color: #38bdf8 !important;
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+      border-color: var(--brand-color) !important;
+      box-shadow: 0 0 0 3px var(--brand-soft);
     }
 
     /* 共通SVGアイコン */
@@ -81,11 +164,12 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(243, 246, 251, 0.86);
+      background: var(--header-bg);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid rgba(226, 232, 240, 0.9);
       padding: calc(11px + env(safe-area-inset-top)) 16px 11px;
+      transition: background-color 0.25s ease;
     }
     .header-inner {
       max-width: 1040px;
@@ -136,7 +220,7 @@
       border-radius: 999px;
       cursor: pointer;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-      transition: transform 0.12s ease, border-color 0.15s ease;
+      transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .icon-pill:hover { border-color: var(--brand-border); color: var(--brand-color); }
     .icon-pill:active { transform: scale(0.92); }
@@ -258,11 +342,11 @@
       transition: box-shadow 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
     }
     .card:hover {
-      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.08);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
     }
     .card.highlight {
       border-color: var(--brand-color);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.24);
+      box-shadow: 0 0 0 3px var(--brand-soft);
     }
     .card-link {
       text-decoration: none;
@@ -625,13 +709,12 @@
       padding: 13px 21px;
       font-size: 14.5px;
       font-weight: 700;
-      box-shadow: 0 10px 26px rgba(37, 99, 235, 0.36);
+      box-shadow: 0 10px 26px var(--brand-shadow);
       cursor: pointer;
-      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      transition: transform 0.14s ease, box-shadow 0.2s ease;
     }
     .fab:active {
       transform: scale(0.95);
-      box-shadow: 0 5px 16px rgba(37, 99, 235, 0.32);
     }
 
     /* Modal (PC: 中央フェード&ズーム / スマホ: 下からスライドインするシート風) */
@@ -759,7 +842,7 @@
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .btn-sub:hover {
       background: var(--brand-soft);
@@ -901,7 +984,7 @@
     }
   </style>
 </head>
-<body>
+<body data-cat="すべて">
 
 <header>
   <div class="header-inner">
@@ -1097,6 +1180,18 @@
     'その他': 'linear-gradient(135deg, #4f46e5, #0ea5e9)'
   };
 
+  // タブ切替時のステータスバー背景色（theme-color）
+  const THEME_COLORS = {
+    'すべて': '#f3f6fb',
+    'YouTube': '#fdf3f3',
+    'Netflix': '#f3eff0',
+    'Prime Video': '#eef7fc',
+    '本': '#f7f5ee',
+    '買い物': '#fdf7ee',
+    'スポット': '#eef8f4',
+    'その他': '#f4f5f7'
+  };
+
   // カテゴリごとのリアクション文言設定
   const REACT_LABELS = {
     'YouTube':     { seenIcon: '👀', seenText: '見た',   wantIcon: '🔥', wantText: '気になる' },
@@ -1113,6 +1208,13 @@
 
   function getReactLabel(category) {
     return REACT_LABELS[category] || REACT_LABELS['その他'];
+  }
+
+  function applyCategoryTheme(cat) {
+    if (document.body.dataset.cat === cat) return;
+    document.body.dataset.cat = cat;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', THEME_COLORS[cat] || '#f3f6fb');
   }
 
   let allItems = [];
@@ -1454,7 +1556,7 @@
     document.getElementById('postModalTitle').textContent = 'コンテンツを共有';
     document.getElementById('submitBtn').textContent = '投稿する';
     document.getElementById('inUrl').value = '';
-    document.getElementById('inCategory').value = CONFIG.CATEGORIES[0];
+    document.getElementById('inCategory').value = CONFIG.CATEGORIES.includes(selectedCat) ? selectedCat : CONFIG.CATEGORIES[0];
     document.getElementById('inStatus').value = CONFIG.STATUSES[0];
     document.getElementById('inTitle').value = '';
     document.getElementById('inComment').value = '';
@@ -2220,6 +2322,7 @@
 
   // 一覧描画
   function render() {
+    applyCategoryTheme(selectedCat);
     const filtered = getFilteredItems();
 
     const grid = document.getElementById('cardGrid');
