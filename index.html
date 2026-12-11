@@ -435,132 +435,195 @@
       align-items: start;
     }
 
-    /* カード単位のジャンル別カラー */
+    /* カード単位のジャンル別カラー（大胆・高コントラスト版） */
     .card {
       --card-bg: #ffffff;
-      --card-border: rgba(226, 232, 240, 0.95);
-      --card-divider: #eef2f7;
-      --card-memo-bg: #f4f7fb;
-      --card-memo-border: #e9eff7;
-      --card-reply-bg: #f8fafd;
-      --card-badge-bg: rgba(15, 23, 42, 0.8);
+      --card-border: #cbd5e1;
+      --card-divider: #e2e8f0;
+      --card-memo-bg: #f1f5f9;
+      --card-memo-border: #cbd5e1;
+      --card-reply-bg: #f8fafc;
+      --card-badge-bg: rgba(15, 23, 42, 0.85);
+      --card-text: #0f172a;
+      --card-subtext: #334155;
+      --card-muted: #64748b;
+      --card-btn-bg: #ffffff;
 
       background: var(--card-bg);
-      border: 1.5px solid var(--card-border);
+      color: var(--card-text);
+      border: 2px solid var(--card-border);
       border-radius: var(--radius);
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 3px 14px rgba(15, 23, 42, 0.045);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
       transition: box-shadow 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
     }
+    .card .card-title { color: var(--card-text); }
+    .card .card-comment { color: var(--card-subtext); }
+    .card .card-meta,
+    .card .react-who { color: var(--card-muted); }
+    .card .react-btn {
+      background: var(--card-btn-bg);
+      color: var(--card-text);
+      border-color: var(--card-border);
+    }
+    .card .react-btn.active {
+      background: var(--brand-grad);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    /* YouTube：鮮やかな赤ベース */
     .card[data-cat="YouTube"] {
-      --card-bg: #fffafa;
-      --card-border: #fecaca;
-      --card-divider: #fee2e2;
-      --card-memo-bg: #fef2f2;
-      --card-memo-border: #fecaca;
-      --card-reply-bg: #fff5f5;
-      --card-badge-bg: rgba(220, 38, 38, 0.92);
-      --brand-grad: linear-gradient(135deg, #ff0033 0%, #c8102e 100%);
-      --brand-color: #dc2626;
-      --brand-soft: #fee2e2;
-      --brand-border: #fca5a5;
-    }
-    .card[data-cat="Netflix"] {
-      --card-bg: #fcf9f9;
-      --card-border: #e7c6c8;
-      --card-divider: #f3e4e5;
-      --card-memo-bg: #f6eeee;
-      --card-memo-border: #e7cfd1;
-      --card-reply-bg: #f9f4f4;
-      --card-badge-bg: rgba(185, 28, 28, 0.92);
-      --brand-grad: linear-gradient(135deg, #e50914 0%, #991b1b 65%, #18181b 100%);
+      --card-bg: #fee2e2;
+      --card-border: #f87171;
+      --card-divider: #fca5a5;
+      --card-memo-bg: #fecaca;
+      --card-memo-border: #f87171;
+      --card-reply-bg: #fef2f2;
+      --card-badge-bg: #dc2626;
+      --brand-grad: linear-gradient(135deg, #ff0033 0%, #b91c1c 100%);
       --brand-color: #b91c1c;
-      --brand-soft: #fde8e8;
-      --brand-border: #f8b4b4;
+      --brand-soft: #fecaca;
+      --brand-border: #f87171;
     }
+
+    /* Netflix：ブランドらしいシネマ・ダーク×赤アクセント */
+    .card[data-cat="Netflix"] {
+      --card-bg: #18181b;
+      --card-border: #e50914;
+      --card-divider: #27272a;
+      --card-memo-bg: #27272a;
+      --card-memo-border: #3f3f46;
+      --card-reply-bg: #202024;
+      --card-badge-bg: #e50914;
+      --card-text: #fafafa;
+      --card-subtext: #e4e4e7;
+      --card-muted: #a1a1aa;
+      --card-btn-bg: #27272a;
+      --brand-grad: linear-gradient(135deg, #e50914 0%, #b91c1c 100%);
+      --brand-color: #f87171;
+      --brand-soft: rgba(229, 9, 20, 0.22);
+      --brand-border: #e50914;
+    }
+    .card[data-cat="Netflix"] .reply-item {
+      background: #27272a;
+      border-color: #3f3f46;
+    }
+    .card[data-cat="Netflix"] .reply-text { color: #f4f4f5; }
+    .card[data-cat="Netflix"] .reply-form input {
+      background: #27272a;
+      border-color: #3f3f46;
+      color: #fafafa;
+    }
+
+    /* Prime Video：しっかり青いプライム・シアン */
     .card[data-cat="Prime Video"] {
-      --card-bg: #f9fdff;
-      --card-border: #bae6fd;
-      --card-divider: #e0f2fe;
-      --card-memo-bg: #eff9ff;
-      --card-memo-border: #bae6fd;
-      --card-reply-bg: #f3faff;
-      --card-badge-bg: rgba(2, 132, 199, 0.92);
+      --card-bg: #dbeafe;
+      --card-border: #38bdf8;
+      --card-divider: #93c5fd;
+      --card-memo-bg: #bfdbfe;
+      --card-memo-border: #60a5fa;
+      --card-reply-bg: #eff6ff;
+      --card-badge-bg: #0284c7;
       --brand-grad: linear-gradient(135deg, #0073e6 0%, #00a8e1 100%);
-      --brand-color: #0284c7;
-      --brand-soft: #e0f2fe;
-      --brand-border: #7dd3fc;
+      --brand-color: #0369a1;
+      --brand-soft: #bae6fd;
+      --brand-border: #38bdf8;
     }
+
+    /* X：Xらしい黒（チャコールブラック） */
     .card[data-cat="X"] {
-      --card-bg: #fafafa;
-      --card-border: #d4d4d8;
-      --card-divider: #e4e4e7;
-      --card-memo-bg: #f4f4f5;
-      --card-memo-border: #e4e4e7;
-      --card-reply-bg: #f4f4f5;
-      --card-badge-bg: rgba(15, 20, 25, 0.92);
-      --brand-grad: linear-gradient(135deg, #0f1419 0%, #27272a 100%);
-      --brand-color: #0f1419;
-      --brand-soft: #e4e4e7;
-      --brand-border: #a1a1aa;
+      --card-bg: #0f1419;
+      --card-border: #38444d;
+      --card-divider: #273340;
+      --card-memo-bg: #192734;
+      --card-memo-border: #38444d;
+      --card-reply-bg: #15202b;
+      --card-badge-bg: #000000;
+      --card-text: #f7f9f9;
+      --card-subtext: #e7e9ea;
+      --card-muted: #8b98a5;
+      --card-btn-bg: #192734;
+      --brand-grad: linear-gradient(135deg, #1d9bf0 0%, #0284c7 100%);
+      --brand-color: #38bdf8;
+      --brand-soft: rgba(29, 155, 240, 0.2);
+      --brand-border: #1d9bf0;
     }
+    .card[data-cat="X"] .reply-item {
+      background: #192734;
+      border-color: #38444d;
+    }
+    .card[data-cat="X"] .reply-text { color: #f7f9f9; }
+    .card[data-cat="X"] .reply-form input {
+      background: #192734;
+      border-color: #38444d;
+      color: #f7f9f9;
+    }
+
+    /* 本：落ち着いたブックグリーン */
     .card[data-cat="本"] {
-      --card-bg: #fcfcf8;
-      --card-border: #cde5d2;
-      --card-divider: #e6f2e8;
-      --card-memo-bg: #f2f8f3;
-      --card-memo-border: #cde5d2;
-      --card-reply-bg: #f7faf6;
-      --card-badge-bg: rgba(21, 128, 61, 0.9);
-      --brand-grad: linear-gradient(135deg, #2e6f40 0%, #15803d 100%);
+      --card-bg: #dcfce7;
+      --card-border: #4ade80;
+      --card-divider: #86efac;
+      --card-memo-bg: #bbf7d0;
+      --card-memo-border: #4ade80;
+      --card-reply-bg: #f0fdf4;
+      --card-badge-bg: #15803d;
+      --brand-grad: linear-gradient(135deg, #16a34a 0%, #166534 100%);
       --brand-color: #166534;
-      --brand-soft: #dcfce7;
-      --brand-border: #86efac;
+      --brand-soft: #bbf7d0;
+      --brand-border: #4ade80;
     }
+
+    /* 買い物：明るいアンバー・イエロー */
     .card[data-cat="買い物"] {
-      --card-bg: #fffdf7;
-      --card-border: #fde68a;
-      --card-divider: #fef3c7;
-      --card-memo-bg: #fef9e7;
-      --card-memo-border: #fde68a;
+      --card-bg: #fef3c7;
+      --card-border: #fbbf24;
+      --card-divider: #fcd34d;
+      --card-memo-bg: #fde68a;
+      --card-memo-border: #f59e0b;
       --card-reply-bg: #fffbeb;
-      --card-badge-bg: rgba(217, 119, 6, 0.92);
-      --brand-grad: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      --card-badge-bg: #d97706;
+      --brand-grad: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);
       --brand-color: #b45309;
-      --brand-soft: #fef3c7;
-      --brand-border: #fcd34d;
+      --brand-soft: #fde68a;
+      --brand-border: #f59e0b;
     }
+
+    /* スポット：爽やかなエメラルド・ティール */
     .card[data-cat="スポット"] {
-      --card-bg: #f8fefc;
-      --card-border: #a7f3d0;
-      --card-divider: #d1fae5;
-      --card-memo-bg: #eefcf6;
-      --card-memo-border: #99f6e4;
-      --card-reply-bg: #f2fdf9;
-      --card-badge-bg: rgba(13, 148, 136, 0.92);
-      --brand-grad: linear-gradient(135deg, #0f9d58 0%, #0d9488 100%);
+      --card-bg: #ccfbf1;
+      --card-border: #2dd4bf;
+      --card-divider: #5eead4;
+      --card-memo-bg: #99f6e4;
+      --card-memo-border: #14b8a6;
+      --card-reply-bg: #f0fdfa;
+      --card-badge-bg: #0f766e;
+      --brand-grad: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
       --brand-color: #0f766e;
-      --brand-soft: #ccfbf1;
-      --brand-border: #5eead4;
+      --brand-soft: #99f6e4;
+      --brand-border: #2dd4bf;
     }
+
+    /* その他：クールなスレートグレー */
     .card[data-cat="その他"] {
-      --card-bg: #fbfcfd;
-      --card-border: #d5dde7;
-      --card-divider: #e9eef4;
-      --card-memo-bg: #f1f5f9;
-      --card-memo-border: #dce3ec;
-      --card-reply-bg: #f6f8fb;
-      --card-badge-bg: rgba(71, 85, 105, 0.9);
+      --card-bg: #e2e8f0;
+      --card-border: #94a3b8;
+      --card-divider: #cbd5e1;
+      --card-memo-bg: #cbd5e1;
+      --card-memo-border: #94a3b8;
+      --card-reply-bg: #f1f5f9;
+      --card-badge-bg: #334155;
       --brand-grad: linear-gradient(135deg, #475569 0%, #1e293b 100%);
-      --brand-color: #334155;
-      --brand-soft: #e2e8f0;
-      --brand-border: #cbd5e1;
+      --brand-color: #1e293b;
+      --brand-soft: #cbd5e1;
+      --brand-border: #94a3b8;
     }
 
     .card:hover {
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.11);
     }
     .card.highlight {
       border-color: var(--brand-color);
@@ -603,7 +666,7 @@
       letter-spacing: 0.05em;
     }
 
-    /* Map Thumbnail (写真未取得時・既存データ互換用) */
+    /* Map Thumbnail */
     .map-thumb {
       position: relative;
       width: 100%;
@@ -708,7 +771,6 @@
     .card-title {
       font-size: 15px;
       font-weight: 700;
-      color: var(--text);
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
@@ -716,7 +778,6 @@
     }
     .card-comment {
       font-size: 13px;
-      color: #334155;
       background: var(--card-memo-bg);
       border: 1px solid var(--card-memo-border);
       padding: 8px 10px;
@@ -731,7 +792,6 @@
       justify-content: space-between;
       align-items: center;
       font-size: 12px;
-      color: var(--muted);
     }
     .meta-author {
       display: inline-flex;
@@ -754,7 +814,7 @@
       border-radius: 999px;
       padding: 4px 10px;
       font-size: 12px;
-      font-weight: 500;
+      font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -763,12 +823,6 @@
       transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .react-btn:active { transform: scale(0.94); }
-    .react-btn.active {
-      background: var(--brand-soft);
-      color: var(--brand-color);
-      border-color: var(--brand-border);
-      font-weight: 700;
-    }
     .reply-new-dot {
       width: 7px;
       height: 7px;
@@ -779,7 +833,6 @@
     .react-who {
       padding: 0 14px 10px;
       font-size: 11px;
-      color: var(--muted);
       display: flex;
       flex-wrap: wrap;
       gap: 4px 10px;
@@ -794,9 +847,9 @@
     .edit-btn, .del-btn {
       background: none;
       border: none;
-      color: #94a3b8;
+      color: var(--card-muted);
       font-size: 12px;
-      font-weight: 500;
+      font-weight: 600;
       cursor: pointer;
       padding: 4px 6px;
       border-radius: 7px;
@@ -834,7 +887,7 @@
       color: var(--muted);
       margin-bottom: 2px;
     }
-    .reply-author { font-weight: 700; color: var(--text); }
+    .reply-author { font-weight: 700; color: var(--card-text); }
     .reply-text {
       white-space: pre-wrap;
       word-break: break-word;
@@ -851,7 +904,7 @@
     .reply-del:hover { color: #e11d48; }
     .reply-empty {
       font-size: 12px;
-      color: var(--muted);
+      color: var(--card-muted);
       text-align: center;
       padding: 4px 0;
     }
@@ -2326,7 +2379,6 @@
     let gotPhoto = '';
     let gotLocation = '';
 
-    // 1. GASからタイトル・写真を取得
     try {
       const params = { action: 'preview', url };
       if (hintForApi) params.hint = hintForApi;
@@ -2347,7 +2399,6 @@
       }
     } catch (_) {}
 
-    // 2. 写真またはタイトルが取れていない場合のみ Microlink で補完
     let hitLimit = false;
     if (!gotPhoto || (!gotTitle && !extractedTitle)) {
       const used = getMicrolinkUsage();
@@ -2381,7 +2432,6 @@
       }
     }
 
-    // 3. タイトル・サムネを反映
     if (gotTitle) document.getElementById('inTitle').value = gotTitle;
 
     let finalThumb = gotPhoto;
