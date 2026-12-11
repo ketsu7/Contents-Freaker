@@ -120,6 +120,9 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      overflow-x: clip;
+    }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
       background-color: var(--bg);
@@ -183,6 +186,7 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
+      min-width: 0;
       font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 18.5px;
       font-weight: 700;
@@ -190,6 +194,8 @@
       white-space: nowrap;
     }
     .brand-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
       background: var(--brand-text-grad);
       -webkit-background-clip: text;
       background-clip: text;
@@ -198,6 +204,7 @@
     .brand-icon {
       width: 30px;
       height: 30px;
+      flex-shrink: 0;
       object-fit: contain;
       display: block;
     }
@@ -205,6 +212,7 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-shrink: 0;
     }
     .icon-pill {
       position: relative;
@@ -284,10 +292,51 @@
     .user-pill:hover { border-color: var(--brand-border); }
     .user-pill:active { transform: scale(0.95); }
 
+    /* ヘッダー直下のスリムなアプリ化案内バー */
+    .install-banner {
+      max-width: 1040px;
+      margin: 10px auto 0;
+      padding: 0 16px;
+    }
+    .install-banner-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--brand-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      color: var(--text);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .install-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .install-dismiss {
+      border: none;
+      background: none;
+      color: var(--muted);
+      font-size: 14px;
+      cursor: pointer;
+      padding: 2px 4px;
+      line-height: 1;
+    }
+
+    @media (max-width: 390px) {
+      .brand { font-size: 16.5px; }
+      .user-pill { padding: 6px 10px; font-size: 12px; }
+      .install-banner-inner { font-size: 12px; padding: 7px 10px; }
+    }
+
     /* Filters */
     .controls {
       max-width: 1040px;
-      margin: 14px auto 0;
+      margin: 12px auto 0;
       padding: 0 16px;
     }
     .cat-tabs {
@@ -1144,10 +1193,6 @@
       <button class="icon-pill" id="refreshBtn" title="最新に更新" aria-label="最新に更新" onclick="loadItems(true)">
         <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
       </button>
-      <button class="install-pill" id="installBtn" onclick="handleInstallClick()" style="display:none;">
-        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        <span>アプリ化</span>
-      </button>
       <button class="user-pill" id="userBtn" onclick="openUserModal()">
         <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         <span id="userNameText">未設定</span>
@@ -1155,6 +1200,20 @@
     </div>
   </div>
 </header>
+
+<!-- アプリ化案内バー（ブラウザ表示時のみ表示） -->
+<div class="install-banner" id="installBanner" style="display:none;">
+  <div class="install-banner-inner">
+    <span>ホーム画面に追加するとアプリとして使えます</span>
+    <div class="install-banner-actions">
+      <button class="install-pill" id="installBtn" onclick="handleInstallClick()">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>アプリ化</span>
+      </button>
+      <button class="install-dismiss" aria-label="閉じる" onclick="dismissInstallBanner()">✕</button>
+    </div>
+  </div>
+</div>
 
 <section class="controls">
   <div class="cat-tabs" id="catTabs"></div>
@@ -1503,6 +1562,11 @@
   // ==========================================
   // PWA & OS共有（Web Share Target）受け取り
   // ==========================================
+  function dismissInstallBanner() {
+    sessionStorage.setItem('cf_hide_install', '1');
+    document.getElementById('installBanner').style.display = 'none';
+  }
+
   function initPWA() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -1511,24 +1575,28 @@
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true;
-    const installBtn = document.getElementById('installBtn');
+    const banner = document.getElementById('installBanner');
 
     if (isStandalone) {
-      installBtn.style.display = 'none';
+      banner.style.display = 'none';
       return;
     }
 
-    installBtn.style.display = 'inline-flex';
+    if (sessionStorage.getItem('cf_hide_install') !== '1') {
+      banner.style.display = 'block';
+    }
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      installBtn.style.display = 'inline-flex';
+      if (sessionStorage.getItem('cf_hide_install') !== '1') {
+        banner.style.display = 'block';
+      }
     });
 
     window.addEventListener('appinstalled', () => {
       deferredPrompt = null;
-      installBtn.style.display = 'none';
+      banner.style.display = 'none';
     });
   }
 
@@ -1574,7 +1642,7 @@
       deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
       if (outcome === 'accepted') {
-        document.getElementById('installBtn').style.display = 'none';
+        document.getElementById('installBanner').style.display = 'none';
       }
       deferredPrompt = null;
       return;
