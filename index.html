@@ -182,7 +182,7 @@
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 18.5px;
       font-weight: 700;
@@ -207,6 +207,7 @@
       gap: 6px;
     }
     .icon-pill {
+      position: relative;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -218,10 +219,15 @@
       border-radius: 999px;
       cursor: pointer;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-      transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease;
+      transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
     }
     .icon-pill:hover { border-color: var(--brand-border); color: var(--brand-color); }
     .icon-pill:active { transform: scale(0.92); }
+    .icon-pill.active {
+      background: var(--brand-soft);
+      border-color: var(--brand-border);
+      color: var(--brand-color);
+    }
     .icon-pill.spinning .ico {
       animation: spin 0.8s linear infinite;
     }
@@ -229,6 +235,19 @@
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
+    .filter-dot {
+      display: none;
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--brand-color);
+      box-shadow: 0 0 0 1.5px var(--surface);
+    }
+    .filter-dot.show { display: block; }
+
     .install-pill {
       display: inline-flex;
       align-items: center;
@@ -275,7 +294,7 @@
       display: flex;
       gap: 8px;
       overflow-x: auto;
-      padding: 2px 2px 8px;
+      padding: 2px 2px 6px;
       scrollbar-width: none;
     }
     .cat-tabs::-webkit-scrollbar { display: none; }
@@ -299,28 +318,53 @@
       box-shadow: 0 4px 12px var(--brand-shadow);
     }
 
+    .sub-filters-wrap {
+      display: none;
+      margin-top: 8px;
+      padding: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .sub-filters-wrap.open { display: block; }
     .sub-filters {
       display: flex;
       gap: 8px;
-      margin-top: 8px;
       flex-wrap: wrap;
       align-items: center;
     }
     .sub-filters select, .sub-filters input {
-      background: var(--surface);
+      background: var(--surface-soft);
       border: 1px solid var(--border);
-      border-radius: 11px;
+      border-radius: 10px;
       padding: 7px 11px;
       font-size: 13px;
       color: var(--text);
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     .sub-filters input { flex: 1 1 150px; min-width: 120px; }
+    .filter-reset-btn {
+      display: none;
+      margin-top: 8px;
+      border: none;
+      background: none;
+      color: var(--brand-color);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+    .filter-reset-btn.show {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
 
     /* Grid & Cards */
     main {
       max-width: 1040px;
-      margin: 16px auto 0;
+      margin: 12px auto 0;
       padding: 0 16px;
     }
     .grid {
@@ -1093,6 +1137,10 @@
       <span class="brand-title">Contents Freaker</span>
     </div>
     <div class="header-actions">
+      <button class="icon-pill" id="filterToggleBtn" title="絞り込み・検索" aria-label="絞り込み・検索" aria-expanded="false" onclick="toggleFilters()">
+        <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+        <span class="filter-dot" id="filterDot"></span>
+      </button>
       <button class="icon-pill" id="refreshBtn" title="最新に更新" aria-label="最新に更新" onclick="loadItems(true)">
         <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
       </button>
@@ -1110,20 +1158,23 @@
 
 <section class="controls">
   <div class="cat-tabs" id="catTabs"></div>
-  <div class="sub-filters">
-    <select id="filterStatus" onchange="render()">
-      <option value="">すべてのラベル</option>
-    </select>
-    <select id="filterAuthor" onchange="render()">
-      <option value="">すべてのメンバー</option>
-    </select>
-    <select id="sortOrder" onchange="render()">
-      <option value="newest">新着順</option>
-      <option value="want">🔥 気になる順</option>
-      <option value="seen">👀 体験済み順</option>
-      <option value="replies">💬 コメント順</option>
-    </select>
-    <input type="search" id="filterKeyword" placeholder="タイトル・一言・返信で検索..." oninput="render()" />
+  <div class="sub-filters-wrap" id="subFiltersWrap">
+    <div class="sub-filters">
+      <select id="filterStatus" onchange="render()">
+        <option value="">すべてのラベル</option>
+      </select>
+      <select id="filterAuthor" onchange="render()">
+        <option value="">すべてのメンバー</option>
+      </select>
+      <select id="sortOrder" onchange="render()">
+        <option value="newest">新着順</option>
+        <option value="want">🔥 気になる順</option>
+        <option value="seen">👀 体験済み順</option>
+        <option value="replies">💬 コメント順</option>
+      </select>
+      <input type="search" id="filterKeyword" placeholder="タイトル・一言・返信で検索..." oninput="render()" />
+    </div>
+    <button type="button" class="filter-reset-btn" id="filterResetBtn" onclick="resetFilters()">✕ 条件をリセット</button>
   </div>
 </section>
 
@@ -1319,6 +1370,7 @@
 
   let allItems = [];
   let selectedCat = 'すべて';
+  let isFilterOpen = false;
   let currentUser = localStorage.getItem('cf_user') || '';
   let savedPasscode = localStorage.getItem('cf_pass') || '';
   let lastVisitIso = localStorage.getItem('cf_last_visit') || '';
@@ -1327,6 +1379,37 @@
   let pendingShareData = null;
   let deferredPrompt = null;
   const openReplyIds = new Set();
+
+  // ==========================================
+  // フィルター折りたたみ制御
+  // ==========================================
+  function toggleFilters() {
+    isFilterOpen = !isFilterOpen;
+    const wrap = document.getElementById('subFiltersWrap');
+    const btn = document.getElementById('filterToggleBtn');
+    wrap.classList.toggle('open', isFilterOpen);
+    btn.classList.toggle('active', isFilterOpen);
+    btn.setAttribute('aria-expanded', String(isFilterOpen));
+  }
+
+  function resetFilters() {
+    document.getElementById('filterStatus').value = '';
+    document.getElementById('filterAuthor').value = '';
+    document.getElementById('sortOrder').value = 'newest';
+    document.getElementById('filterKeyword').value = '';
+    render();
+  }
+
+  function updateFilterIndicator() {
+    const hasActive = Boolean(
+      document.getElementById('filterStatus').value ||
+      document.getElementById('filterAuthor').value ||
+      document.getElementById('sortOrder').value !== 'newest' ||
+      document.getElementById('filterKeyword').value.trim()
+    );
+    document.getElementById('filterDot').classList.toggle('show', hasActive);
+    document.getElementById('filterResetBtn').classList.toggle('show', hasActive);
+  }
 
   // ==========================================
   // モーダル共通制御（背景タップ・Escキー・背面スクロール制御）
@@ -2423,6 +2506,7 @@
   // 一覧描画
   function render() {
     applyCategoryTheme(selectedCat);
+    updateFilterIndicator();
     const filtered = getFilteredItems();
 
     const grid = document.getElementById('cardGrid');
