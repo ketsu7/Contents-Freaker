@@ -174,6 +174,70 @@
     .ico-sm { width: 13px; height: 13px; }
     .ico-lg { width: 17px; height: 17px; }
 
+    /* メンバーカラーアバター */
+    .avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+      flex-shrink: 0;
+      user-select: none;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+    }
+    .avatar-sm {
+      width: 20px;
+      height: 20px;
+      font-size: 10.5px;
+    }
+    .avatar-xs {
+      width: 18px;
+      height: 18px;
+      font-size: 9.5px;
+    }
+
+    /* カラーパレット（ユーザーモーダル内） */
+    .color-section {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .color-palette {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .color-swatch {
+      width: 34px;
+      height: 34px;
+      margin: 0 auto;
+      border-radius: 50%;
+      border: 2.5px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .color-swatch:active { transform: scale(0.9); }
+    .color-swatch.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2.5px var(--text);
+      transform: scale(1.08);
+    }
+    .color-preview-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
     /* Header */
     header {
       position: sticky;
@@ -288,12 +352,12 @@
     .user-pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       background: var(--surface);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 6px 12px;
+      padding: 4px 11px 4px 5px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -341,7 +405,7 @@
 
     @media (max-width: 390px) {
       .brand { font-size: 16.5px; }
-      .user-pill { padding: 6px 10px; font-size: 12px; }
+      .user-pill { padding: 4px 9px 4px 5px; font-size: 12px; }
       .install-banner-inner { font-size: 12px; padding: 7px 10px; }
     }
 
@@ -782,7 +846,8 @@
     .meta-author {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
+      font-weight: 600;
     }
     .card-footer {
       border-top: 1px solid var(--card-divider);
@@ -871,9 +936,15 @@
       align-items: center;
       font-size: 11px;
       color: var(--muted);
-      margin-bottom: 2px;
+      margin-bottom: 3px;
     }
-    .reply-author { font-weight: 700; color: var(--card-text); }
+    .reply-author {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 700;
+      color: var(--card-text);
+    }
     .reply-text {
       white-space: pre-wrap;
       word-break: break-word;
@@ -945,11 +1016,14 @@
       display: flex;
     }
     .mention-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       border: 1px solid var(--border);
       background: var(--surface-soft);
       color: var(--text);
       border-radius: 999px;
-      padding: 5px 11px;
+      padding: 4px 10px 4px 5px;
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
@@ -960,15 +1034,17 @@
       border-color: transparent;
     }
     .mention-tag {
-      color: #2563eb; /* 好きな文字色（青） */
-      background: transparent;
+      display: inline-block;
+      color: var(--brand-color);
+      background: var(--brand-soft);
       font-weight: 700;
-      padding: 0;
-      margin: 0;
+      padding: 0 5px;
+      border-radius: 6px;
+      margin: 0 1px;
     }
     .mention-tag.me {
-      color: #e11d48; /* 自分宛ての文字色（赤） */
-      background: transparent;
+      background: #ffe4e6;
+      color: #e11d48;
     }
     .reply-mention-badge {
       background: #e11d48;
@@ -1276,14 +1352,23 @@
       margin-bottom: 12px;
     }
     .name-choice {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
       border: 1px solid var(--border);
       background: var(--surface-soft);
       color: var(--text);
-      padding: 10px;
+      padding: 9px 10px;
       border-radius: 11px;
       font-weight: 600;
       cursor: pointer;
       transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .name-choice.active {
+      border-color: var(--brand-color);
+      background: var(--brand-soft);
+      color: var(--brand-color);
     }
     .name-choice:hover {
       background: var(--brand-grad);
@@ -1318,7 +1403,7 @@
         <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
       </button>
       <button class="user-pill" id="userBtn" onclick="openUserModal()">
-        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span id="userAvatarWrap"></span>
         <span id="userNameText">未設定</span>
       </button>
     </div>
@@ -1443,11 +1528,11 @@
   </div>
 </div>
 
-<!-- ユーザー選択モーダル -->
+<!-- ユーザー選択＆カラー設定モーダル -->
 <div class="modal-backdrop" id="userModal" onclick="onBackdropClick(event, 'userModal')">
   <div class="modal">
     <div class="sheet-handle"></div>
-    <h2 class="modal-title">自分の名前を選択</h2>
+    <h2 class="modal-title">自分の名前・カラー設定</h2>
     <div class="name-grid" id="nameGrid"></div>
     <div class="field">
       <label>リストにない場合は直接入力</label>
@@ -1455,6 +1540,17 @@
         <input type="text" id="customName" placeholder="ニックネーム" />
         <button type="button" onclick="selectCustomUser()">決定</button>
       </div>
+    </div>
+    <div class="color-section" id="colorSection" style="display:none;">
+      <div class="field" style="margin-bottom:0;">
+        <label>アバターの色を選択（メンバー全員に反映されます）</label>
+        <div class="color-preview-row" id="colorPreviewRow"></div>
+        <div class="color-palette" id="colorPalette"></div>
+        <div class="hint" id="colorSaveHint"></div>
+      </div>
+    </div>
+    <div class="modal-actions" id="userModalActions" style="display:none;">
+      <button type="button" class="btn-submit" onclick="hideModal('userModal')">完了</button>
     </div>
   </div>
 </div>
@@ -1503,6 +1599,21 @@
     STATUSES: ['激推し', '見た・読んだ', '買った', '行った', '気になる・見たい', '視聴中'],
     MICROLINK_DAILY_LIMIT: 45
   };
+
+  const AVATAR_PALETTE = [
+    '#2563eb', // ブルー
+    '#dc2626', // レッド
+    '#16a34a', // グリーン
+    '#d97706', // アンバー
+    '#9333ea', // パープル
+    '#0891b2', // シアン
+    '#db2777', // ピンク
+    '#4f46e5', // インディゴ
+    '#0d9488', // ティール
+    '#ea580c', // オレンジ
+    '#65a30d', // ライム
+    '#475569'  // スレート
+  ];
 
   const CAT_COLORS = {
     'YouTube': 'linear-gradient(135deg, #dc2626, #991b1b)',
@@ -1553,6 +1664,12 @@
   }
 
   let allItems = [];
+  let memberColors = {};
+  try {
+    memberColors = JSON.parse(localStorage.getItem('cf_member_colors') || '{}') || {};
+  } catch (_) {
+    memberColors = {};
+  }
   let selectedCat = 'すべて';
   let isFilterOpen = false;
   let currentUser = localStorage.getItem('cf_user') || '';
@@ -1563,6 +1680,78 @@
   let pendingShareData = null;
   let deferredPrompt = null;
   const openReplyIds = new Set();
+
+  // ==========================================
+  // メンバーカラーアバター
+  // ==========================================
+  function getMemberColor(name) {
+    const key = String(name || '').trim();
+    if (key && memberColors[key]) return memberColors[key];
+    let hash = 0;
+    for (let i = 0; i < key.length; i++) {
+      hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+    }
+    return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+  }
+
+  function renderAvatarHtml(name, sizeClass) {
+    const clean = String(name || '').trim();
+    const initial = clean ? Array.from(clean)[0] : '?';
+    const color = getMemberColor(clean);
+    const cls = sizeClass ? 'avatar ' + sizeClass : 'avatar';
+    return `<span class="${cls}" style="background:${color};">${escapeHtml(initial)}</span>`;
+  }
+
+  function renderUserModalContent() {
+    const nameGrid = document.getElementById('nameGrid');
+    nameGrid.innerHTML = CONFIG.MEMBERS.map(m => {
+      const active = m === currentUser ? ' active' : '';
+      return `<button type="button" class="name-choice${active}" onclick="setUser('${escapeHtml(m)}')">${renderAvatarHtml(m, 'avatar-sm')}<span>${escapeHtml(m)}</span></button>`;
+    }).join('');
+
+    const colorSec = document.getElementById('colorSection');
+    const actions = document.getElementById('userModalActions');
+    if (currentUser) {
+      colorSec.style.display = 'block';
+      actions.style.display = 'flex';
+      const curColor = getMemberColor(currentUser);
+      document.getElementById('colorPreviewRow').innerHTML =
+        `${renderAvatarHtml(currentUser)}<span>${escapeHtml(currentUser)} のアバター</span>`;
+      document.getElementById('colorPalette').innerHTML = AVATAR_PALETTE.map(c => {
+        const active = c.toLowerCase() === curColor.toLowerCase() ? ' active' : '';
+        return `<button type="button" class="color-swatch${active}" style="background:${c};" aria-label="${c}" onclick="selectMyColor('${c}')"></button>`;
+      }).join('');
+    } else {
+      colorSec.style.display = 'none';
+      actions.style.display = 'none';
+    }
+  }
+
+  async function selectMyColor(color) {
+    if (!currentUser) return;
+    memberColors[currentUser] = color;
+    localStorage.setItem('cf_member_colors', JSON.stringify(memberColors));
+    updateUserBtn();
+    renderUserModalContent();
+    render();
+
+    const hint = document.getElementById('colorSaveHint');
+    hint.textContent = 'カラーを保存中...';
+    try {
+      const data = await apiPost({ action: 'setColor', name: currentUser, color });
+      if (data.ok && data.memberColors) {
+        memberColors = data.memberColors;
+        localStorage.setItem('cf_member_colors', JSON.stringify(memberColors));
+        hint.textContent = 'カラーを保存しました';
+      } else {
+        hint.textContent = '保存に失敗しました';
+      }
+    } catch (err) {
+      if (err && err.message !== 'AUTH_REQUIRED') {
+        hint.textContent = '通信エラーが発生しました';
+      }
+    }
+  }
 
   // ==========================================
   // フィルター折りたたみ制御
@@ -1875,15 +2064,7 @@
     });
 
     syncAuthorFilter();
-
-    const nameGrid = document.getElementById('nameGrid');
-    CONFIG.MEMBERS.forEach(m => {
-      const b = document.createElement('button');
-      b.className = 'name-choice';
-      b.textContent = m;
-      b.onclick = () => setUser(m);
-      nameGrid.appendChild(b);
-    });
+    renderUserModalContent();
   }
 
   function syncAuthorFilter() {
@@ -1901,12 +2082,16 @@
   }
 
   function setUser(name) {
+    const isFirstTime = !currentUser;
     currentUser = name.trim();
     localStorage.setItem('cf_user', currentUser);
     updateUserBtn();
     syncAuthorFilter();
-    hideModal('userModal');
+    renderUserModalContent();
     render();
+    if (isFirstTime) {
+      hideModal('userModal');
+    }
     if (pendingShareData && !document.getElementById('passModal').classList.contains('open')) {
       consumePendingShare();
     }
@@ -1918,10 +2103,20 @@
   }
 
   function updateUserBtn() {
-    document.getElementById('userNameText').textContent = currentUser || '未設定';
+    const wrap = document.getElementById('userAvatarWrap');
+    const txt = document.getElementById('userNameText');
+    if (currentUser) {
+      wrap.innerHTML = renderAvatarHtml(currentUser, 'avatar-sm');
+      txt.textContent = currentUser;
+    } else {
+      wrap.innerHTML = SVG_USER_SM;
+      txt.textContent = '未設定';
+    }
   }
 
   function openUserModal() {
+    document.getElementById('colorSaveHint').textContent = '';
+    renderUserModalContent();
     showModal('userModal');
   }
 
@@ -2380,6 +2575,11 @@
       const data = await apiGet({ action: 'list' });
       if (data.ok) {
         allItems = data.items || [];
+        if (data.memberColors && typeof data.memberColors === 'object') {
+          memberColors = data.memberColors;
+          localStorage.setItem('cf_member_colors', JSON.stringify(memberColors));
+        }
+        updateUserBtn();
         syncAuthorFilter();
         render();
         localStorage.setItem('cf_last_visit', new Date().toISOString());
@@ -2631,7 +2831,7 @@
     }
 
     popup.innerHTML = candidates.map(name =>
-      `<button type="button" class="mention-item" onmousedown="event.preventDefault()" onclick="insertMention('${escapeHtml(itemId)}','${escapeHtml(name)}')">@${escapeHtml(name)}</button>`
+      `<button type="button" class="mention-item" onmousedown="event.preventDefault()" onclick="insertMention('${escapeHtml(itemId)}','${escapeHtml(name)}')">${renderAvatarHtml(name, 'avatar-xs')}<span>@${escapeHtml(name)}</span></button>`
     ).join('');
     popup.classList.add('open');
   }
@@ -2844,7 +3044,7 @@
               ? replies.map(r => `
                 <div class="reply-item">
                   <div class="reply-head">
-                    <span class="reply-author">${escapeHtml(r.author)}</span>
+                    <span class="reply-author">${renderAvatarHtml(r.author, 'avatar-xs')}<span>${escapeHtml(r.author)}</span></span>
                     <span>
                       ${formatDateTime(r.createdAt)}
                       ${r.author === currentUser ? `<button class="reply-del" onclick="deleteReply('${item.id}','${escapeHtml(r.id)}')">削除</button>` : ''}
@@ -2879,7 +3079,7 @@
               <div class="card-title">${escapeHtml(item.title)}</div>
               ${item.comment ? `<div class="card-comment">${escapeHtml(item.comment)}</div>` : ''}
               <div class="card-meta">
-                <span class="meta-author">${SVG_USER_SM}<span>${escapeHtml(item.author)}</span></span>
+                <span class="meta-author">${renderAvatarHtml(item.author, 'avatar-sm')}<span>${escapeHtml(item.author)}</span></span>
                 <span>${dateStr}</span>
               </div>
             </div>
