@@ -200,6 +200,19 @@
       height: 18px;
       font-size: 9.5px;
     }
+    .avatar .ico {
+      width: 13px;
+      height: 13px;
+      stroke-width: 2.2;
+    }
+    .avatar-sm .ico {
+      width: 12px;
+      height: 12px;
+    }
+    .avatar-xs .ico {
+      width: 10.5px;
+      height: 10.5px;
+    }
 
     /* カラーパレット（ユーザーモーダル内） */
     .color-section {
@@ -1696,10 +1709,9 @@
 
   function renderAvatarHtml(name, sizeClass) {
     const clean = String(name || '').trim();
-    const initial = clean ? Array.from(clean)[0] : '?';
     const color = getMemberColor(clean);
     const cls = sizeClass ? 'avatar ' + sizeClass : 'avatar';
-    return `<span class="${cls}" style="background:${color};">${escapeHtml(initial)}</span>`;
+    return `<span class="${cls}" style="background:${color};">${SVG_USER_SM}</span>`;
   }
 
   function renderUserModalContent() {
